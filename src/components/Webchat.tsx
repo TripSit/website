@@ -1,10 +1,23 @@
 import * as React from "react";
 import dynamic from "next/dynamic";
+import type { Props as WidgetBotProps } from "@widgetbot/react-embed";
+import { getWebchatGuest } from "./webchatGuest";
 
-const WidgetBot = dynamic(() => import("@widgetbot/react-embed"), {
-  ssr: false,
-  loading: () => <p>Loading...</p>,
-});
+// Signs visitors in as a generated guest (such as "CalmWhale42") so they can type straight
+// away instead of first picking a name. The guest is added inside this browser-only chunk, so
+// it is only ever made in the browser, where it is saved.
+const WidgetBot = dynamic(
+  () =>
+    import("@widgetbot/react-embed").then(({ default: Embed }) => ({
+      default: function GuestWidgetBot(props: WidgetBotProps) {
+        return <Embed {...props} {...getWebchatGuest()} />;
+      },
+    })),
+  {
+    ssr: false,
+    loading: () => <p>Loading...</p>,
+  },
+);
 
 const parameters =
   process.env.NODE_ENV === "production"

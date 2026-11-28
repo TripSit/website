@@ -1,0 +1,35 @@
+{
+  "animals": [
+    "bee",
+    "bird",
+    "cat",
+    "chicken",
+    "crab",
+    "dinosaur",
+    "dog",
+    "dolphin",
+    "duck",
+    "elephant",
+    "fish",
+    "frog",
+    "mouse",
+    "pig",
+    "prawn",
+    "rabbit",
+    "sheep",
+    "snail",
+    "turtle",
+    "unicorn",
+    "whale"
+  ],
+  "colors": {
+    "red": "#c0392b",
+    "orange": "#ba4a00",
+    "green": "#1e8449",
+    "teal": "#117a65",
+    "blue": "#2471a3",
+    "navy": "#34495e",
+    "purple": "#8e44ad",
+    "pink": "#c2185b"
+  }
+}

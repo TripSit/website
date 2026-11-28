@@ -18,6 +18,7 @@
     "dev": "next dev --inspect",
     "build": "next build",
     "combo:generate": "node scripts/generate-combo-chart.mjs",
+    "webchat:avatars": "node scripts/generate-webchat-avatars.mjs",
     "start": "next start",
     "prepare": "husky",
     "lint-staged": "npx lint-staged"

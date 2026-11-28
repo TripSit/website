@@ -6,7 +6,7 @@ import {
   avatarPath,
   createGuest,
   loadWebchatGuest,
-  secureRandom,
+  secureRandomIndex,
 } from "@/components/webchatGuest";
 
 const ORIGIN = "https://tripsit.me";
@@ -34,25 +34,50 @@ test("names a guest with an adjective, an animal and a two-digit number", () => 
     animal: "bee",
     color: "red",
   });
-  expect(createGuest(() => 0.999999)).toEqual({
+  expect(createGuest((length) => length - 1)).toEqual({
     name: "WittyWhale99",
     animal: "whale",
     color: "pink",
   });
 });
 
-test("draws random numbers from the browser's secure generator", () => {
-  for (let i = 0; i < 100; i += 1) {
-    const value = secureRandom();
-    expect(value).toBeGreaterThanOrEqual(0);
-    expect(value).toBeLessThan(1);
+test.each([1, 7, 8, 21, 39, 90])(
+  "picks every index below %i, and nothing else, from the secure generator",
+  (length) => {
+    const seen = new Set<number>();
+    for (let i = 0; i < length * 50; i += 1) {
+      seen.add(secureRandomIndex(length));
+    }
+    expect([...seen].sort((a, b) => a - b)).toEqual([...Array(length).keys()]);
+  },
+);
+
+test("draws again instead of folding a value past the end onto the start", () => {
+  // 5 items need 3 bits (0-7). The high bits are dropped, and 6 and 7 are redrawn.
+  const draws = [0xfffffffe, 7, 12];
+  const getRandomValues = jest
+    .spyOn(crypto, "getRandomValues")
+    .mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
+      (array as unknown as Uint32Array)[0] = draws.shift() ?? 0;
+      return array;
+    });
+  try {
+    expect(secureRandomIndex(5)).toBe(4);
+    expect(getRandomValues).toHaveBeenCalledTimes(3);
+  } finally {
+    getRandomValues.mockRestore();
   }
+});
+
+test("names a guest with the secure generator by default", () => {
   expect(createGuest().name).toMatch(/^[A-Z][a-z]+[A-Z][a-z]+\d{2}$/);
 });
 
 test("creates and saves a guest on the first visit", () => {
   const storage = fakeStorage(null);
-  expect(loadWebchatGuest({ origin: ORIGIN, storage, random: first })).toEqual({
+  expect(
+    loadWebchatGuest({ origin: ORIGIN, storage, randomIndex: first }),
+  ).toEqual({
     username: "AgileBee10",
     avatar: "https://tripsit.me/assets/img/webchat/bee-red.png",
   });
@@ -67,7 +92,9 @@ test("keeps the saved guest after a reload", () => {
   const storage = fakeStorage(
     JSON.stringify({ name: "CalmWhale42", animal: "whale", color: "teal" }),
   );
-  expect(loadWebchatGuest({ origin: ORIGIN, storage, random: first })).toEqual({
+  expect(
+    loadWebchatGuest({ origin: ORIGIN, storage, randomIndex: first }),
+  ).toEqual({
     username: "CalmWhale42",
     avatar: "https://tripsit.me/assets/img/webchat/whale-teal.png",
   });
@@ -92,7 +119,7 @@ test.each([
     typeof saved === "string" ? saved : JSON.stringify(saved),
   );
   expect(
-    loadWebchatGuest({ origin: ORIGIN, storage, random: first }).username,
+    loadWebchatGuest({ origin: ORIGIN, storage, randomIndex: first }).username,
   ).toBe("AgileBee10");
   expect(storage.setItem).toHaveBeenCalledTimes(1);
 });
@@ -113,16 +140,16 @@ test("still names a guest when the browser blocks storage", () => {
   };
   const storage = { getItem: blocked, setItem: blocked };
   expect(
-    loadWebchatGuest({ origin: ORIGIN, storage, random: first }).username,
+    loadWebchatGuest({ origin: ORIGIN, storage, randomIndex: first }).username,
   ).toBe("AgileBee10");
 
   const noStorage = jest
     .spyOn(window, "sessionStorage", "get")
     .mockImplementation(blocked);
   try {
-    expect(loadWebchatGuest({ origin: ORIGIN, random: first }).username).toBe(
-      "AgileBee10",
-    );
+    expect(
+      loadWebchatGuest({ origin: ORIGIN, randomIndex: first }).username,
+    ).toBe("AgileBee10");
   } finally {
     noStorage.mockRestore();
   }

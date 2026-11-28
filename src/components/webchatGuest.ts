@@ -12,8 +12,8 @@ interface StoredGuest {
   color: string;
 }
 
-/** Returns a number in [0, 1), like Math.random. */
-export type RandomSource = () => number;
+/** Returns a whole number from 0 up to, but not including, `length`. */
+export type RandomIndex = (length: number) => number;
 
 type GuestStorage = Pick<Storage, "getItem" | "setItem">;
 
@@ -68,22 +68,33 @@ export const AVATAR_COLORS: readonly string[] = Object.keys(avatars.colors);
 const STORAGE_KEY = "tripsit:webchat-guest";
 const NAME_PATTERN = /^[A-Z][a-z]+[A-Z][a-z]+\d{2}$/;
 
-export const secureRandom: RandomSource = () =>
-  crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
+// Every index is equally likely: keep only the bits needed to cover `length`, and draw again
+// when the result is past the end. Scaling or `%` would favour some indexes.
+export const secureRandomIndex: RandomIndex = (length) => {
+  const mask = 2 ** Math.ceil(Math.log2(length)) - 1;
+  const value = new Uint32Array(1);
+  let index: number;
+  do {
+    index = crypto.getRandomValues(value)[0] & mask;
+  } while (index >= length);
+  return index;
+};
 
-const pick = <T>(items: readonly T[], random: RandomSource): T =>
-  items[Math.floor(random() * items.length)];
+const pick = <T>(items: readonly T[], randomIndex: RandomIndex): T =>
+  items[randomIndex(items.length)];
 
 const capitalize = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 export const avatarPath = (animal: string, color: string) =>
   `/assets/img/webchat/${animal}-${color}.png`;
 
-export function createGuest(random: RandomSource = secureRandom): StoredGuest {
-  const adjective = pick(ADJECTIVES, random);
-  const animal = pick(ANIMALS, random);
-  const number = 10 + Math.floor(random() * 90);
-  const color = pick(AVATAR_COLORS, random);
+export function createGuest(
+  randomIndex: RandomIndex = secureRandomIndex,
+): StoredGuest {
+  const adjective = pick(ADJECTIVES, randomIndex);
+  const animal = pick(ANIMALS, randomIndex);
+  const number = 10 + randomIndex(90);
+  const color = pick(AVATAR_COLORS, randomIndex);
   return { name: `${adjective}${capitalize(animal)}${number}`, animal, color };
 }
 
@@ -130,15 +141,15 @@ function browserSessionStorage(): Storage | undefined {
 export function loadWebchatGuest({
   origin,
   storage = browserSessionStorage(),
-  random = secureRandom,
+  randomIndex = secureRandomIndex,
 }: {
   origin: string;
   storage?: GuestStorage;
-  random?: RandomSource;
+  randomIndex?: RandomIndex;
 }): WebchatGuest {
   let guest = readStoredGuest(storage);
   if (!guest) {
-    guest = createGuest(random);
+    guest = createGuest(randomIndex);
     storeGuest(guest, storage);
   }
   return {

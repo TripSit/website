@@ -44,7 +44,12 @@ export default function Home({ directory = [] }: Readonly<Props>) {
           <ul className="row list-unstyled">
             {directory.map(({ name, pretty_name }) => (
               <li key={name} className="col-6 col-md-4 col-lg-3">
-                <Link href={`/factsheets/${encodeURIComponent(name)}`}>
+                {/* No viewport prefetch: this list links every drug, and prefetching
+                    each one in view sent hundreds of requests a second. */}
+                <Link
+                  href={`/factsheets/${encodeURIComponent(name)}`}
+                  prefetch={false}
+                >
                   {pretty_name}
                 </Link>
               </li>

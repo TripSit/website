@@ -9,6 +9,9 @@ jest.mock("@/utils/drugs", () => ({ fetchDrugs: jest.fn() }));
 jest.mock("../Header", () => () => null);
 jest.mock("../Head", () => () => null);
 jest.mock("../Factsheets", () => () => null);
+jest.mock("next/link", () =>
+  jest.requireActual("../../../test-utils/recordLinkPrefetch"),
+);
 
 test("includes canonical factsheet links in server-rendered HTML", async () => {
   jest.mocked(fetchDrugs).mockResolvedValue([
@@ -45,6 +48,25 @@ test("keeps the directory out of the one-screen-tall table section", () => {
   // inside it below the table is cut off where no one can scroll to it.
   expect(directory.closest("#factsheets")).toBeNull();
   expect(directory.closest("main")).not.toBeNull();
+});
+
+test("does not prefetch every factsheet in the directory as it scrolls into view", () => {
+  render(
+    <FactsheetsPage
+      directory={[
+        { name: "lsd", pretty_name: "LSD" },
+        { name: "dipt", pretty_name: "DiPT" },
+      ]}
+    />,
+  );
+  const directory = screen.getByRole("navigation", {
+    name: "Factsheet directory",
+  });
+  const links = within(directory).getAllByRole("link");
+  expect(links).toHaveLength(2);
+  links.forEach((link) =>
+    expect(link).toHaveAttribute("data-prefetch", "false"),
+  );
 });
 
 test("does not publish an empty directory when the upstream database fails", async () => {

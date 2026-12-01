@@ -25,6 +25,9 @@ jest.mock("../exportChart", () => ({
 jest.mock("next/router", () => ({ useRouter: () => ({ push }) }));
 jest.mock("../../Head", () => () => null);
 jest.mock("next/head", () => () => null);
+jest.mock("next/link", () =>
+  jest.requireActual("../../../../test-utils/recordLinkPrefetch"),
+);
 
 const props = {
   language: "en" as const,
@@ -63,6 +66,19 @@ it.each(Object.keys(LANGUAGES) as ChartLanguage[])(
     );
   },
 );
+
+it("does not prefetch every cell's page when the chart comes into view", () => {
+  const { container } = render(<ComboChart {...props} />);
+  const cellLinks = container.querySelectorAll("[data-pair] a");
+  expect(cellLinks).toHaveLength(600);
+  cellLinks.forEach((link) =>
+    expect(link).toHaveAttribute("data-prefetch", "false"),
+  );
+  // Single navigation links keep Next.js's default prefetch.
+  expect(
+    screen.getByRole("link", { name: "← Combination checker" }),
+  ).toHaveAttribute("data-prefetch", "default");
+});
 
 it("switches to a permanent translated URL and exposes the generated downloads", () => {
   render(

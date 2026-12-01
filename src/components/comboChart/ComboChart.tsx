@@ -344,8 +344,16 @@ export default function ComboChart({
                         data-risk={risk}
                         data-pair={`${a}|${b}`}
                       >
-                        {/* Each cell opens the pair's page, with its explanation and sources. */}
-                        <Link href={pairPath(a, b)} className={styles.cellLink}>
+                        {/* Each cell opens the pair's page, with its explanation and sources.
+                            No viewport prefetch: the chart fits all 600 cells on screen, and
+                            prefetching each one sent a visitor's browser 200-300 data requests
+                            in one second, past the server's rate limit. Hovering a cell still
+                            prefetches that one pair. */}
+                        <Link
+                          href={pairPath(a, b)}
+                          prefetch={false}
+                          className={styles.cellLink}
+                        >
                           <span
                             aria-hidden="true"
                             title={

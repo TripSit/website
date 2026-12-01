@@ -5,6 +5,9 @@ import { useDrugs } from "@/utils/drugs";
 import Factsheets from "../Factsheets";
 
 jest.mock("@/utils/drugs", () => ({ useDrugs: jest.fn() }));
+jest.mock("next/link", () =>
+  jest.requireActual("../../../test-utils/recordLinkPrefetch"),
+);
 jest.mock("material-react-table", () => {
   // Every factsheet column holds text (or nothing), so the mock treats values as strings.
   type Column = {
@@ -99,5 +102,12 @@ test("links each drug name to its own factsheet page", () => {
   expect(screen.getByRole("link", { name: "GHB/GBL" })).toHaveAttribute(
     "href",
     "/factsheets/ghb%2Fgbl",
+  );
+  // Scrolling the table must not prefetch every row's factsheet.
+  ["LSD", "GHB/GBL"].forEach((name) =>
+    expect(screen.getByRole("link", { name })).toHaveAttribute(
+      "data-prefetch",
+      "false",
+    ),
   );
 });

@@ -249,9 +249,14 @@ const addCategoryStyle = (text: string | undefined): React.JSX.Element[] => {
 // React sees the same component type on every render instead of remounting the cells.
 type DrugCellProps = Readonly<{ cell: MRT_Cell<Drug> }>;
 
-// Each drug's own page, so a factsheet can be linked to and shared.
+// Each drug's own page, so a factsheet can be linked to and shared. No viewport prefetch:
+// scrolling the table brings dozens of rows into view a second, and prefetching each one
+// pushed visitors past the server's rate limit. Hovering a name still prefetches it.
 const NameCell = ({ cell }: DrugCellProps) => (
-  <Link href={`/factsheets/${encodeURIComponent(cell.row.original.name)}`}>
+  <Link
+    href={`/factsheets/${encodeURIComponent(cell.row.original.name)}`}
+    prefetch={false}
+  >
     {cell.getValue<string>()}
   </Link>
 );

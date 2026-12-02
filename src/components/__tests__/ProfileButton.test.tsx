@@ -11,6 +11,12 @@ jest.mock("@/utils/keycloak", () => ({
 
 const originalFetch = global.fetch;
 const fetchMock = jest.fn();
+// Only the expiry is read client-side, so a token needs no real signature.
+const token = (exp: number) =>
+  `header.${btoa(JSON.stringify({ exp }))}.signature`;
+const validToken = () => token(Date.now() / 1000 + 3600);
+const expiredToken = () => token(Date.now() / 1000 - 60);
+const reply = (body: object, ok = true) => ({ ok, json: async () => body });
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -42,7 +48,7 @@ test("explains a failed login preparation without redirecting", async () => {
   expect(window.location.hash).toBe("");
 });
 
-test("falls back to the guest avatar when credentials disappear before the avatar fetch", () => {
+test("falls back to the guest avatar when credentials disappear before the avatar fetch", async () => {
   const originalGetItem = Storage.prototype.getItem;
   let tokenReads = 0;
   jest.spyOn(Storage.prototype, "getItem").mockImplementation(function (
@@ -59,11 +65,53 @@ test("falls back to the guest avatar when credentials disappear before the avata
   expect(
     screen.getByRole("button", { name: "Account menu" }).style.backgroundImage,
   ).toContain("/assets/img/guest.png");
+  expect(await screen.findByRole("button", { name: "Login" })).toBeVisible();
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+test("refreshes an expired token before fetching the avatar", async () => {
+  const refreshed = validToken();
+  sessionStorage.setItem("kc_token", expiredToken());
+  sessionStorage.setItem("kc_refresh_token", "old-refresh");
+  fetchMock.mockImplementation(async (url: string) =>
+    url === "/api/v2/keycloak/refresh"
+      ? reply({ access_token: refreshed, refresh_token: "new-refresh" })
+      : reply({ avatarUrl: "/avatar.png" }),
+  );
+  render(<ProfileButton />);
+  const account = screen.getByRole("button", { name: "Account menu" });
+  await waitFor(() =>
+    expect(account.style.backgroundImage).toContain("/avatar.png"),
+  );
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    "/api/v2/keycloak/refresh",
+    "/api/v2/users/avatar",
+  ]);
+  expect(fetchMock).toHaveBeenLastCalledWith("/api/v2/users/avatar", {
+    headers: {
+      Authorization: `Bearer ${refreshed}`,
+      "Content-Type": "application/json",
+    },
+  });
+  expect(sessionStorage.getItem("kc_token")).toBe(refreshed);
+  expect(sessionStorage.getItem("kc_refresh_token")).toBe("new-refresh");
+});
+
+test("shows Login without calling TripBot when an expired session can't be renewed", async () => {
+  sessionStorage.setItem("kc_token", expiredToken());
+  sessionStorage.setItem("kc_refresh_token", "revoked-refresh");
+  fetchMock.mockResolvedValue(reply({}, false));
+  render(<ProfileButton />);
+  expect(await screen.findByRole("button", { name: "Login" })).toBeVisible();
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    "/api/v2/keycloak/refresh",
+  ]);
+  expect(sessionStorage.getItem("kc_token")).toBeNull();
+  expect(sessionStorage.getItem("kc_refresh_token")).toBeNull();
+});
+
 test("closes the menu on a second click and clears session tokens on logout", async () => {
-  sessionStorage.setItem("kc_token", "token");
+  sessionStorage.setItem("kc_token", validToken());
   sessionStorage.setItem("kc_refresh_token", "refresh");
   sessionStorage.setItem("kc_id_token", "id");
   fetchMock.mockResolvedValue({
@@ -114,7 +162,7 @@ test.each([
 ])(
   "validates avatar URL %s before quoting it for CSS",
   async (avatarUrl, expected) => {
-    sessionStorage.setItem("kc_token", "token");
+    sessionStorage.setItem("kc_token", validToken());
     fetchMock.mockResolvedValue({
       ok: true,
       json: async () => ({ avatarUrl }),
@@ -145,7 +193,8 @@ test("reacts to session changes and dismisses the account menu outside", async (
   expect(screen.getByRole("button", { name: "Login" })).toBeVisible();
   expect(fetchMock).not.toHaveBeenCalled();
 
-  sessionStorage.setItem("kc_token", "session-token");
+  const sessionToken = validToken();
+  sessionStorage.setItem("kc_token", sessionToken);
   fireEvent(window, new Event("tokensUpdated"));
   const account = screen.getByRole("button", { name: "Account menu" });
   await waitFor(() =>
@@ -153,7 +202,7 @@ test("reacts to session changes and dismisses the account menu outside", async (
   );
   expect(fetchMock).toHaveBeenCalledWith("/api/v2/users/avatar", {
     headers: {
-      Authorization: "Bearer session-token",
+      Authorization: `Bearer ${sessionToken}`,
       "Content-Type": "application/json",
     },
   });
@@ -177,7 +226,7 @@ test.each(["HTTP error", "network error"])(
   async (error) => {
     if (error === "HTTP error") fetchMock.mockResolvedValue({ ok: false });
     else fetchMock.mockRejectedValue(new Error("Offline"));
-    sessionStorage.setItem("kc_token", "stored-token");
+    sessionStorage.setItem("kc_token", validToken());
     render(<ProfileButton />);
     const account = screen.getByRole("button", { name: "Account menu" });
     await waitFor(() =>

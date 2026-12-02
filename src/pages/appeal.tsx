@@ -5,7 +5,7 @@ import Footer from "../components/Footer";
 import AppealForm from "../components/AppealForm";
 import Link from "next/link";
 import { consumeLoginState, getLoginUrl } from "../utils/keycloak";
-import { decodeJwtPayload } from "../utils/jwt";
+import { getValidAccessToken } from "../utils/keycloakSession";
 import {
   BiBell,
   BiCheckCircle,
@@ -175,81 +175,11 @@ const AppealPage: React.FC = () => {
     return () => globalThis.clearTimeout(timer);
   }, [latestAppeal]);
 
-  // Share a pending refresh so concurrent requests use the same tokens.
-  const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   // Use ref to prevent concurrent checkBan calls
   const isCheckingBanRef = useRef<boolean>(false);
 
-  async function refreshTokenIfNeeded() {
-    // If already refreshing, wait for that promise to complete
-    if (refreshPromiseRef.current) {
-      return refreshPromiseRef.current;
-    }
-
-    const savedToken = sessionStorage.getItem("kc_token");
-    const refreshToken = sessionStorage.getItem("kc_refresh_token");
-
-    if (!savedToken) return null;
-
-    try {
-      const expiresAt = Number(decodeJwtPayload(savedToken).exp) * 1000;
-      const now = Date.now();
-
-      // If token expires within 60 seconds, refresh it
-      if (expiresAt - now < 60000) {
-        if (refreshToken) {
-          // Share the promise to prevent concurrent refreshes.
-          refreshPromiseRef.current = (async () => {
-            try {
-              const refreshRes = await fetch("/api/v2/keycloak/refresh", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ refresh_token: refreshToken }),
-              });
-
-              if (refreshRes.ok) {
-                const newTokens = await refreshRes.json();
-                sessionStorage.setItem("kc_token", newTokens.access_token);
-
-                if (newTokens.refresh_token) {
-                  sessionStorage.setItem(
-                    "kc_refresh_token",
-                    newTokens.refresh_token,
-                  );
-                }
-
-                // Set ID token for post logout
-                if (newTokens.id_token) {
-                  sessionStorage.setItem("kc_id_token", newTokens.id_token);
-                }
-
-                globalThis.dispatchEvent(new Event("tokensUpdated"));
-                return newTokens.access_token;
-              }
-              sessionStorage.removeItem("kc_token");
-              sessionStorage.removeItem("kc_refresh_token");
-              return null;
-            } finally {
-              refreshPromiseRef.current = null;
-            }
-          })();
-
-          return await refreshPromiseRef.current;
-        }
-        sessionStorage.removeItem("kc_token");
-        return null;
-      }
-
-      return savedToken;
-    } catch {
-      sessionStorage.removeItem("kc_token");
-      sessionStorage.removeItem("kc_refresh_token");
-      return null;
-    }
-  }
-
   async function getAuthHeaders() {
-    const validToken = await refreshTokenIfNeeded();
+    const validToken = await getValidAccessToken();
 
     if (!validToken) {
       throw new Error("No valid token available");
@@ -530,7 +460,7 @@ const AppealPage: React.FC = () => {
   // Check if we already have a token in session storage, also handle refreshing tokens.
   useEffect(() => {
     const checkToken = async () => {
-      const validToken = await refreshTokenIfNeeded();
+      const validToken = await getValidAccessToken();
       if (validToken) {
         // Ensure token state is set BEFORE any other operations
         setToken(validToken);
@@ -564,7 +494,7 @@ const AppealPage: React.FC = () => {
     // setInterval ignores a callback's return value, so hand it a plain function and let
     // the refresh promise run on its own.
     const refreshInterval = setInterval(() => {
-      void refreshTokenIfNeeded().then((refreshedToken) => {
+      void getValidAccessToken().then((refreshedToken) => {
         // Only update token state if it actually changed to prevent unnecessary re-renders
         if (refreshedToken && refreshedToken !== token) {
           setToken(refreshedToken);

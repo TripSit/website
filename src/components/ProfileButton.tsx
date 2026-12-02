@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Tooltip } from "@mui/material";
 import { getLoginUrl, getPostLogoutUrl } from "@/utils/keycloak";
+import { getValidAccessToken } from "@/utils/keycloakSession";
 import { BiBoxArrowRight, BiPersonFill } from "./icons";
 
 const GUEST_AVATAR_PATH = "/assets/img/guest.png";
@@ -62,9 +63,13 @@ const ProfileButton: React.FC = () => {
   // Fetch avatar when login status changes
   useEffect(() => {
     const fetchAvatar = async () => {
-      const token = sessionStorage.getItem("kc_token");
-      if (!token || !isLoggedIn) {
+      // The stored token expires after five minutes, so a page opened later in the
+      // session needs a refreshed one; TripBot rejects an expired token.
+      const token = await getValidAccessToken();
+      if (!token) {
+        // No session, or it couldn't be renewed and has been cleared.
         setAvatarUrl(GUEST_AVATAR_PATH);
+        setIsLoggedIn(false);
         return;
       }
 

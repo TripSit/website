@@ -144,15 +144,21 @@ jobs:
       - name: Verify coverage report
         run: test -s coverage/lcov.info
       - name: SonarQube scan
+        id: sonar_scan
         uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
-      - name: Show why the quality gate failed
-        # The scanner only prints "QUALITY GATE STATUS: FAILED", and the dashboard sits behind a
-        # sign-in. List the failing conditions and the new-code issues and hotspots here instead.
+      - name: Report exact Sonar quality-gate failure
+        if: ${{ failure() && !cancelled() && steps.sonar_scan.outcome == 'failure' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: bash .github/scripts/report-sonar-gate.sh
+      - name: List new-code findings from the latest analysis
+        # Supplemental issue and hotspot lists may reflect a newer analysis than this run.
         # Read-only API calls; the token never reaches the output.
-        if: ${{ failure() && !cancelled() }}
+        if: ${{ failure() && !cancelled() && steps.sonar_scan.outcome == 'failure' }}
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -161,10 +167,6 @@ jobs:
           api() { curl -fsS -H "Authorization: Bearer $SONAR_TOKEN" "${SONAR_HOST_URL%/}/api/$1"; }
           # If the scan itself failed (e.g. a plugin download), the server still holds the
           # previous analysis, so check the scanner output above before reading these.
-          echo "::group::Quality gate conditions (latest analysis on the server)"
-          api "qualitygates/project_status?projectKey=$key" |
-            jq -r '.projectStatus.conditions[] | "\(.status)\t\(.metricKey)\t\(.actualValue // "-") (fails if \(.comparator) \(.errorThreshold))"'
-          echo "::endgroup::"
           echo "::group::Open issues in new code"
           api "issues/search?components=$key&inNewCodePeriod=true&resolved=false&ps=100" |
             jq -r '.issues[] | "\(.component | sub("^[^:]*:"; "")):\(.line // 0)\t\(.rule)\t\(.message)"'
@@ -215,6 +217,7 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: node --test .github/scripts/release-policy.test.mjs
+      - run: bash .github/scripts/report-sonar-gate.test.sh
       - run: python3 .github/scripts/configure-cicd.test.py
 
   ci-passed:

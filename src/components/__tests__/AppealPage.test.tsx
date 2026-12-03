@@ -109,8 +109,8 @@ test.each([
 // TripBot counts an accepted appeal towards the 3 months between appeals, so someone
 // banned again soon after one can't send another until then.
 test.each([
-  [-1, "Appeal Again Later"],
-  [0, "Submit Ban Appeal"],
+  [0, "Appeal Again Later"],
+  [1, "Submit Ban Appeal"],
 ])(
   "waits 3 months after an accepted appeal before offering the form (offset %s)",
   async (offset, heading) => {
@@ -125,11 +125,48 @@ test.each([
       );
     render(<AppealPage />);
     expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
-    if (offset === 0) return;
+    if (offset === 1) return;
     expect(screen.queryByRole("button", { name: "Submit Appeal" })).toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent(
-      new Date(Date.parse(createdAt) + threeMonths).toLocaleString(),
+      new Date(Date.parse(createdAt) + threeMonths + 1).toLocaleString(),
     );
+  },
+);
+
+test.each([
+  [0, "Your Appeal Status"],
+  [1, "Submit New Ban Appeal"],
+])(
+  "uses the submission time, not the denial time, for reappeals (offset %s)",
+  async (offset, heading) => {
+    jest.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-17T12:00:00Z"));
+    const createdAt = new Date(
+      Date.now() - 90 * 86_400_000 - offset,
+    ).toISOString();
+    sessionStorage.setItem("kc_token", validToken());
+    fetchMock
+      .mockResolvedValueOnce(reply({ banned: true }))
+      .mockResolvedValueOnce(
+        reply({ ...appeal("DENIED", 1), created_at: createdAt }),
+      );
+
+    render(<AppealPage />);
+
+    expect(await screen.findByRole("heading", { name: heading })).toBeVisible();
+    if (offset === 0) {
+      expect(
+        screen.getByText(/you can submit a new appeal from/i),
+      ).toHaveTextContent(
+        new Date(Date.parse(createdAt) + 90 * 86_400_000 + 1).toLocaleString(),
+      );
+      expect(
+        screen.queryByRole("button", { name: "Submit Appeal" }),
+      ).toBeNull();
+    } else {
+      expect(
+        screen.getByRole("button", { name: "Submit Appeal" }),
+      ).toBeEnabled();
+    }
   },
 );
 

@@ -112,26 +112,23 @@ function reminderAvailableAt(appeal: Appeal): Date {
 function nextAppealAt(appeal: Appeal): Date {
   const cooldown =
     process.env.NODE_ENV === "development" ? 30_000 : 90 * 24 * 60 * 60 * 1000;
-  return new Date(new Date(appeal.created_at).getTime() + cooldown);
+  // TripBot's cutoff is inclusive, so eligibility starts the next millisecond.
+  return new Date(Date.parse(appeal.created_at) + cooldown + 1);
 }
 
 // What a banned user can do next, based on their latest appeal (if any)
-function statusForBannedUser(
-  appeal: Appeal | null,
-  canReappeal: (appeal: Appeal) => boolean,
-): BanStatus {
+function statusForBannedUser(appeal: Appeal | null): BanStatus {
   if (!appeal) {
     return "can_appeal";
   }
+  const canReappeal = Date.now() >= nextAppealAt(appeal).getTime();
   // The last appeal was accepted, so it was for an earlier ban. It still counts towards
   // TripBot's wait, and a form sent before then would only be refused.
   if (appeal.status === "ACCEPTED") {
-    return Date.now() >= nextAppealAt(appeal).getTime()
-      ? "can_appeal"
-      : "appeal_later";
+    return canReappeal ? "can_appeal" : "appeal_later";
   }
   // A denied appeal can be retried once the waiting period is over
-  if (appeal.status === "DENIED" && canReappeal(appeal)) {
+  if (appeal.status === "DENIED" && canReappeal) {
     return "can_reappeal";
   }
   // Still pending (RECEIVED), or denied and still inside the waiting period
@@ -242,24 +239,6 @@ const AppealPage: React.FC = () => {
     }
   }
 
-  function canReappeal(appeal: Appeal | null): boolean {
-    if (!appeal?.decided_at) return false;
-
-    const decidedAt = new Date(appeal.decided_at);
-
-    // 30 seconds for development
-    if (process.env.NODE_ENV === "development") {
-      const thirtySecondsAgo = new Date();
-      thirtySecondsAgo.setSeconds(thirtySecondsAgo.getSeconds() - 30);
-      return decidedAt <= thirtySecondsAgo;
-    }
-
-    // 3 months for production
-    const threeMonthsAgo = new Date();
-    threeMonthsAgo.setDate(threeMonthsAgo.getDate() - 90);
-    return decidedAt <= threeMonthsAgo;
-  }
-
   function canShowReminder(appeal: Appeal): boolean {
     return reminderNow >= reminderAvailableAt(appeal).getTime();
   }
@@ -330,7 +309,7 @@ const AppealPage: React.FC = () => {
       }
 
       // User is banned - determine appeal status
-      setBanStatus(statusForBannedUser(appeal, canReappeal));
+      setBanStatus(statusForBannedUser(appeal));
     } catch {
       setBanStatus("unknown");
       setBanCheckFailed(true);
@@ -704,7 +683,7 @@ const AppealPage: React.FC = () => {
                     <h1 className="display-6">Submit New Ban Appeal</h1>
                     <p className="lead text-muted">
                       You can submit a new appeal since enough time has passed
-                      since your previous denial.
+                      since your previous submission.
                     </p>
                   </div>
 
@@ -1025,8 +1004,8 @@ const AppealPage: React.FC = () => {
                         )}
                         <small className="text-muted">
                           <em>
-                            You can submit a new appeal 3 months after this
-                            decision.
+                            You can submit a new appeal from{" "}
+                            {nextAppealAt(latestAppeal).toLocaleString()}.
                           </em>
                         </small>
                       </div>

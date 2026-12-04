@@ -14,7 +14,7 @@ export default function TermsPage({ html }: Readonly<Props>) {
   return (
     <LegalPage
       title="Terms of Service"
-      updated="16 November 2026"
+      updated="4 December 2026"
       path="/terms"
       description="TripSit's network terms of service: the rules for our Discord, IRC, website and other services, how to report rule breaking and how to appeal a ban."
       html={html}

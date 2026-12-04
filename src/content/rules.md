@@ -9,7 +9,7 @@ This page is a summary of our rules for Discord. While we'll try to make it clea
 2. **Keep this a respectful, positive and enjoyable space for everyone.**
    1. If your post is not against the rules but may contain sensitive or questionable content, use a spoiler tag (`||spooky scary skeletons||`) and give a warning of what is behind it.
    2. Avoid posting with the intent of causing disruption, such as flashing imagery or spam.
-   3. No pornography, gore, depictions of acts of violence, gratuitous sexual discussion, or other explicit content. This includes photos/videos of firearms.
+   3. No pornography, gore, depictions of acts of violence, gratuitous sexual discussion, or other explicit content. This includes photos, videos, illustrations, 3D models and memes of firearms or other weapons.
    4. Your profile and display name should be appropriate, free of offensive content, and respectful, avoiding anything that could cause anxiety in others, such as impersonating law enforcement or dictators.
    5. Ensure your content does not victimize, harass, degrade, or intimidate an individual or group based on race, ethnicity, religion, sexual orientation, gender identification, drug of choice, level of addiction, mental health status, or other reasons.
    6. Keep explicit and drug related content only within designated areas.
@@ -42,7 +42,8 @@ This page is a summary of our rules for Discord. While we'll try to make it clea
 9. **Avoid linking to other communication services.**
    1. This includes other Discords, Matrix servers, etc.
 10. **Adhere to copyright laws.**
-    1. Do not share or distribute copyrighted material without proper authorization or licensing.
+    1. Do not link to, upload or otherwise share copyrighted material without the rights holder's permission or a license.
+    2. Do not ask for or offer pirated copies of books, media or software.
 11. **Do not intentionally interfere with our services.**
     1. No raiding, spamming, API abuse, bridge flooding, etc.
 12. **All content is for non-commercial use only.**

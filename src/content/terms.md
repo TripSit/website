@@ -187,7 +187,7 @@ Remember: breaking rules as a joke is still breaking the rules.
 2. Do not use TripSit for any purpose or in any manner which could impair any other party's use or enjoyment of this site. Including:
    1. Anything considered offensive or upsetting to those in an altered mindset without a spoiler and content warning tag.
    2. Images with the intent of causing disruption, including flashing imagery, spamming images, or multiple GIFs.
-   3. Pornography (including soft core), gore, depictions of acts of violence, or other offensive content.
+   3. Pornography (including soft core), gore, depictions of acts of violence, images of firearms or other weapons (including illustrations, 3D models and memes), or other offensive content.
    4. Displaying an offensive profile picture, including pornography of any kind.
    5. Using an offensive nickname or one that could cause anxiety in others, e.g., law enforcement or dictators.
    6. Posting content that victimizes, harasses, degrades, or intimidates an individual or group based on race, ethnicity, religion, sexual orientation, gender identification, drug of choice, level of addiction, mental health status, or other reasons.
@@ -215,7 +215,7 @@ Remember: breaking rules as a joke is still breaking the rules.
    1. Do not make multiple/new accounts, change your IP, or do anything else to get around the action.
    2. Do not post screenshots of auto mod blocking your messages.
 9. Do not post content that links to other communication services, e.g., other Discords, Matrix servers, forums, Telegram chats, video chat services, etc., that are not focused on harm reduction without prior permission.
-10. Do not post any content that bypasses copyright laws.
+10. Do not post, upload or link to content that infringes copyright, or ask for or offer pirated copies.
 11. Do not intentionally interfere with our services:
     1. Do not mail-bomb, flood, or attempt to overload the system deliberately.
     2. Do not probe, scan or test the vulnerability of a system of this service without authorization.

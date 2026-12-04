@@ -43,4 +43,15 @@ describe("renderContent", () => {
     );
     expect(html).toContain('<a href="/appeal">ban appeal form</a>');
   });
+
+  // The rules page summarises the terms, so the two must not drift apart (#367, #368).
+  it.each(["rules.md", "terms.md"])(
+    "%s bans weapon images of every kind and pirated copies",
+    (page) => {
+      const html = renderContent(page);
+      expect(html).toMatch(/firearms or other weapons/);
+      expect(html).toMatch(/illustrations, 3D models and memes/);
+      expect(html).toMatch(/ask for or offer pirated copies/);
+    },
+  );
 });

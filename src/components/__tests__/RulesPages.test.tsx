@@ -21,7 +21,7 @@ test("hosts the terms of service with linkable sections and the ban appeal form"
   expect(
     screen.getByRole("heading", { level: 1, name: "Terms of Service" }),
   ).toBeVisible();
-  expect(screen.getByText("Last updated: 16 November 2026")).toBeVisible();
+  expect(screen.getByText("Last updated: 4 December 2026")).toBeVisible();
   expect(
     screen.getByRole("heading", { level: 2, name: "Limitations on use" }),
   ).toHaveAttribute("id", "limitations-on-use");

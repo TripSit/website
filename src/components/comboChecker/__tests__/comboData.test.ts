@@ -138,19 +138,39 @@ describe("shownSources", () => {
         { url: " http://example.test/page " },
         { author: "Only an author" },
         {},
+        {
+          title: "A report",
+          url: "https://example.test/report",
+          archived:
+            " https://web.archive.org/web/20250101000000/https://example.test/report ",
+        },
+        {
+          title: "Gone",
+          archived: "javascript:alert(1)",
+        },
       ]),
     ).toEqual([
       {
         title: "A title",
         author: "Malcolm, B., & Thomas, K.",
         url: "https://doi.org/x",
+        archived: null,
       },
-      { title: "No link", author: "", url: null },
+      { title: "No link", author: "", url: null, archived: null },
       {
         title: "http://example.test/page",
         author: "",
         url: "http://example.test/page",
+        archived: null,
       },
+      {
+        title: "A report",
+        author: "",
+        url: "https://example.test/report",
+        archived:
+          "https://web.archive.org/web/20250101000000/https://example.test/report",
+      },
+      { title: "Gone", author: "", url: null, archived: null },
     ]);
   });
 });

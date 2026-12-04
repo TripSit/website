@@ -132,7 +132,9 @@ export const LEGEND_ORDER: RiskKey[] = [
 ];
 
 // A reference the drug team cited for a combination. The database requires none of the fields.
+// "archived" is a Wayback Machine copy of the page, in case it moves or disappears (#198).
 export interface ComboSource {
+  archived?: string;
   author?: string;
   title?: string;
   url?: string;
@@ -216,18 +218,30 @@ export interface ShownSource {
   title: string;
   author: string;
   url: string | null;
+  archived: string | null;
 }
 
 // The database's text sometimes has double spaces; they're tidied wherever it's shown.
 export const tidyText = (text: string) => text.replaceAll(/ {2,}/g, " ").trim();
 
+const webLink = (address: string | undefined): string | null => {
+  const link = address?.trim() ?? "";
+  return /^https?:\/\//i.test(link) ? link : null;
+};
+
 export function shownSources(sources: readonly ComboSource[]): ShownSource[] {
-  return sources.flatMap(({ author, title, url }) => {
-    const link = url?.trim() ?? "";
-    const safeUrl = /^https?:\/\//i.test(link) ? link : null;
+  return sources.flatMap(({ author, title, url, archived }) => {
+    const safeUrl = webLink(url);
     const name = tidyText(title ?? "") || safeUrl;
     return name
-      ? [{ title: name, author: tidyText(author ?? ""), url: safeUrl }]
+      ? [
+          {
+            title: name,
+            author: tidyText(author ?? ""),
+            url: safeUrl,
+            archived: webLink(archived),
+          },
+        ]
       : [];
   });
 }

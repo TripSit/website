@@ -900,22 +900,34 @@ function ComboGroup({
   );
 }
 
-// The drug team's sources for one combination, folded away under the note.
+const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" } as const;
+
+// The drug team's sources for one combination, folded away under the note. A source can have
+// a Wayback Machine copy too, in case the page moves or disappears (#198).
 function ComboSources({ sources }: Readonly<{ sources: ShownSource[] }>) {
   return (
     <Box component="details" sx={{ mt: 0.5 }}>
       <summary>Sources ({sources.length})</summary>
       <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
-        {sources.map(({ title, author, url }) => (
+        {sources.map(({ title, author, url, archived }) => (
           <li key={`${title}|${url}`}>
             {url ? (
-              <a href={url} target="_blank" rel="noopener noreferrer">
+              <a href={url} {...NEW_TAB}>
                 {title}
               </a>
             ) : (
               title
             )}
             {author && ` (${author})`}
+            {archived && (
+              <>
+                {" · "}
+                <a href={archived} {...NEW_TAB}>
+                  Archived copy
+                  <span className="sr-only"> of {title}</span>
+                </a>
+              </>
+            )}
           </li>
         ))}
       </Box>

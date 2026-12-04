@@ -70,6 +70,7 @@ describe("comboPairProps", () => {
         "Discontinuation of medications classified as reuptake inhibitors affects treatment response of MDMA-assisted psychotherapy.",
       author: "Feduccia, A. A., Jerome, L., Mithoefer, M. C., & Holland, J.",
       url: "https://doi.org/10.1007/s00213-020-05710-w",
+      archived: null,
     });
     expect(props.suggestUrl).toContain("discussions/new");
     expect(props.reviewsUrl).toContain("/issues?q=");
@@ -143,11 +144,12 @@ describe("the page", () => {
       <ComboPairPage
         {...comboPairProps("MDMA", "SSRIs")}
         sources={[
-          { title: "A book", author: "Someone", url: null },
+          { title: "A book", author: "Someone", url: null, archived: null },
           {
             title: "https://example.test/page",
             author: "",
             url: "https://example.test/page",
+            archived: null,
           },
         ]}
       />,
@@ -157,5 +159,47 @@ describe("the page", () => {
     expect(
       sources.getByRole("link", { name: "https://example.test/page" }),
     ).toHaveAttribute("href", "https://example.test/page");
+    expect(sources.queryByRole("link", { name: /Archived copy/ })).toBeNull();
+  });
+
+  it("links a source's Wayback Machine copy, even when the page itself is gone (#198)", () => {
+    const copy =
+      "https://web.archive.org/web/20250101000000/https://example.test/report";
+    render(
+      <ComboPairPage
+        {...comboPairProps("MDMA", "SSRIs")}
+        sources={[
+          {
+            title: "A trip report",
+            author: "Someone",
+            url: "https://example.test/report",
+            archived: copy,
+          },
+          {
+            title: "A page that moved",
+            author: "",
+            url: null,
+            archived: copy,
+          },
+        ]}
+      />,
+    );
+    const sources = within(screen.getByRole("list"));
+    expect(
+      sources.getByRole("link", { name: "A trip report" }),
+    ).toHaveAttribute("href", "https://example.test/report");
+    const archived = sources.getByRole("link", {
+      name: "Archived copy of A trip report",
+    });
+    expect(archived).toHaveAttribute("href", copy);
+    expect(archived).toHaveAttribute("rel", "noopener noreferrer");
+    // The page that moved has only its copy to link to.
+    const [, moved] = sources.getAllByRole("listitem");
+    expect(within(moved).getAllByRole("link")).toHaveLength(1);
+    expect(
+      within(moved).getByRole("link", {
+        name: "Archived copy of A page that moved",
+      }),
+    ).toHaveAttribute("href", copy);
   });
 });

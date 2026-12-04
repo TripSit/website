@@ -1,0 +1,225 @@
+/*
+ * TripSit wiki: MediaWiki:Vector.css (#12)
+ *
+ * Gives wiki.tripsit.me the look of tripsit.me: the night background, logo and colours around
+ * the page, while articles stay on white so infoboxes and templates (MediaWiki:Common.css)
+ * look as they do now. For the Vector (legacy) skin. See docs/wiki/README.md to install it.
+ *
+ * Colours are the website's (src/styles/tailwind.css). Every text colour passes WCAG AA
+ * (4.5:1) on its background:
+ *   night   #0b0e1a  page background
+ *   surface #141930  tabs, search box
+ *   line    #2a3152  borders
+ *   ink     #e9ecfb  text on night (16:1)
+ *   mute    #9aa3c7  quieter text on night (7.7:1)
+ *   lilac   #c4a3ff  links on night: the logo's violet, lightened (9.2:1)
+ *   violet  #6b3fd4  links on white: the logo's violet, darkened (6.4:1)
+ *   plum    #4b2a99  visited links on white (10:1)
+ *
+ * The fonts are the website's, Space Grotesk for headings and Inter for text, used when the
+ * reader has them; nothing is downloaded from a font service.
+ */
+
+/* ---- Page and fonts ---- */
+
+body,
+#mw-page-base {
+	background-color: #0b0e1a;
+	background-image: none;
+}
+
+body {
+	font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+}
+
+.mw-body h1,
+.mw-body .mw-heading1,
+.mw-body-content h1,
+.mw-body-content .mw-heading1,
+.mw-body-content h2,
+.mw-body-content .mw-heading2 {
+	font-family: "Space Grotesk", Futura, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* ---- The article: stays white ---- */
+
+.mw-body {
+	background-color: #fff;
+	color: #202122;
+	border-color: #2a3152;
+	border-radius: 0 0 0 8px;
+}
+
+/* As weak as the skin's own "a" rule, so red links (a.new) and links that templates in
+ * MediaWiki:Common.css colour themselves keep their colours. */
+:where(.mw-body) a:where(:not(.new)) {
+	color: #6b3fd4;
+}
+
+:where(.mw-body) a:where(:not(.new)):visited {
+	color: #4b2a99;
+}
+
+/* The skin gives links to other sites their own blue; they keep their arrow icon instead. */
+.mw-parser-output a.external,
+.mw-parser-output a.extiw {
+	color: #6b3fd4;
+}
+
+.mw-parser-output a.external:visited,
+.mw-parser-output a.extiw:visited {
+	color: #4b2a99;
+}
+
+/* ---- Logo: the website's, with "Wiki" under it ---- */
+
+#p-logo a.mw-wiki-logo {
+	position: relative;
+	background-image: url(https://tripsit.me/assets/img/logo.png);
+	background-size: 136px auto;
+	background-position: center 40%;
+}
+
+#p-logo a.mw-wiki-logo::after {
+	content: "Wiki";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 34px;
+	text-align: center;
+	font-family: "Space Grotesk", Futura, "Helvetica Neue", Arial, sans-serif;
+	font-size: 22px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	color: #e9ecfb;
+}
+
+/* ---- Sidebar ---- */
+
+.vector-legacy-sidebar .vector-menu-portal .vector-menu-heading {
+	color: #9aa3c7;
+	background-image: none;
+	border-bottom: 1px solid #2a3152;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+.vector-legacy-sidebar .vector-menu-portal .vector-menu-content li a,
+.vector-legacy-sidebar .vector-menu-portal .vector-menu-content li a:visited {
+	color: #e9ecfb;
+}
+
+.vector-legacy-sidebar .vector-menu-portal .vector-menu-content li a:hover {
+	color: #c4a3ff;
+	text-decoration: underline;
+}
+
+/* ---- Top bar: personal tools, tabs, search ---- */
+
+#p-personal li,
+#p-personal .vector-menu-content li {
+	color: #9aa3c7;
+}
+
+#p-personal a,
+#p-personal a:visited {
+	color: #c4a3ff;
+}
+
+#p-personal a.new,
+#p-personal a.new:visited {
+	color: #ff8a80;
+}
+
+.vector-menu-tabs,
+.vector-menu-tabs a,
+#mw-head .vector-menu-dropdown .vector-menu-heading {
+	background-image: none;
+}
+
+.vector-menu-tabs-legacy li {
+	background-image: none;
+	background-color: #141930;
+	border: 1px solid #2a3152;
+	border-bottom: 0;
+	border-radius: 6px 6px 0 0;
+	margin-right: 2px;
+}
+
+.vector-menu-tabs-legacy li a,
+.vector-menu-tabs-legacy li a:visited {
+	color: #e9ecfb;
+}
+
+.vector-menu-tabs-legacy li a:hover {
+	color: #c4a3ff;
+}
+
+.vector-menu-tabs-legacy .new a,
+.vector-menu-tabs-legacy .new a:visited {
+	color: #ff8a80;
+}
+
+/* The open tab joins the white article below it. */
+.vector-menu-tabs-legacy .selected {
+	background-color: #fff;
+	border-color: #2a3152;
+}
+
+.vector-menu-tabs-legacy .selected a,
+.vector-menu-tabs-legacy .selected a:visited {
+	color: #202122;
+}
+
+#mw-head .vector-menu-dropdown .vector-menu-heading {
+	color: #e9ecfb;
+}
+
+.vector-search-box-input {
+	background-color: #141930;
+	color: #e9ecfb;
+	border-color: #2a3152;
+	border-radius: 6px;
+}
+
+.vector-search-box-input::placeholder {
+	color: #9aa3c7;
+}
+
+.vector-search-box-inner:hover .vector-search-box-input {
+	border-color: #9aa3c7;
+}
+
+.vector-search-box-input:focus,
+.vector-search-box-inner:hover .vector-search-box-input:focus {
+	border-color: #c4a3ff;
+	box-shadow: inset 0 0 0 1px #c4a3ff;
+}
+
+/* The magnifying glass is a dark icon; light it up on the night background. */
+.vector-search-box .searchButton {
+	filter: invert(1);
+}
+
+/* ---- Footer ---- */
+
+.mw-footer {
+	border-top-color: #2a3152;
+}
+
+.mw-footer li {
+	color: #9aa3c7;
+}
+
+.mw-footer a,
+.mw-footer a:visited {
+	color: #c4a3ff;
+}
+
+/* Keyboard focus, visible on both backgrounds. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+	outline: 2px solid #46d8ec;
+	outline-offset: 2px;
+}

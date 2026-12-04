@@ -26,10 +26,9 @@ function layOut(
   return scrollBy;
 }
 
-test("lists every quote with its author in a row people can scroll and focus (#285)", () => {
+test("lists every quote with its author in a row people can scroll (#285)", () => {
   render(<Testimonials quotes={quotes} />);
   const row = screen.getByRole("list", { name: "Testimonials" });
-  expect(row).toHaveAttribute("tabindex", "0");
   const items = within(row).getAllByRole("listitem");
   expect(items).toHaveLength(3);
   expect(within(items[1]).getByText("Two.")).toBeVisible();

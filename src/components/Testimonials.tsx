@@ -41,8 +41,8 @@ export default function Testimonials({
       <ul
         ref={track}
         aria-label="Testimonials"
-        // Focusable, so the row can be scrolled with the arrow keys.
-        tabIndex={0}
+        // No tabIndex: browsers let the keyboard reach a scrolling row with nothing focusable
+        // in it, and scroll it with the arrow keys. The buttons page it too.
         onScroll={measure}
         className="m-0 flex list-none snap-x snap-mandatory scroll-smooth gap-6 overflow-x-auto p-0 pb-4 [scrollbar-color:#2a3152_transparent] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan motion-reduce:scroll-auto"
       >

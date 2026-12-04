@@ -160,7 +160,7 @@ function Sent({ issueNumber }: Readonly<{ issueNumber: number | null }>) {
           <a href={`${DRUGS_ISSUES}/${issueNumber}`}>
             issue #{issueNumber} in TripSit&apos;s drug database
           </a>
-          , where the drug team will review it. You can follow it there.
+          {", where the drug team will review it. You can follow it there."}
         </>
       ) : (
         "The drug team reviews feedback on GitHub, in TripSit's drug database."
@@ -221,15 +221,14 @@ export default function ComboFeedbackPage({
               <input type="hidden" name="started" value={started} />
               {/* Left empty by people; bots fill in every field they find. */}
               <div className={styles.formTrap} aria-hidden="true">
-                <label>
-                  Leave this empty
-                  <input
-                    type="text"
-                    name="website"
-                    tabIndex={-1}
-                    autoComplete="off"
-                  />
-                </label>
+                <label htmlFor="feedback-website">Leave this empty</label>
+                <input
+                  id="feedback-website"
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
               </div>
 
               <fieldset className={styles.formPair}>
@@ -314,8 +313,9 @@ export default function ComboFeedbackPage({
                 <a href={DRUGS_ISSUES}>
                   TripSit&apos;s drug database on GitHub
                 </a>
-                , including your name and contact details if you give them.
-                Leave them out to stay anonymous.
+                {
+                  ", including your name and contact details if you give them. Leave them out to stay anonymous."
+                }
               </p>
 
               <button type="submit" className={styles.clearBtn}>

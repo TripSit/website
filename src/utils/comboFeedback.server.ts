@@ -128,12 +128,12 @@ export function clientAddress(req: IncomingMessage): string {
     const value = req.headers[name];
     return (Array.isArray(value) ? value[0] : value) ?? "";
   };
-  return (
-    header("cf-connecting-ip").trim() ||
-    header("x-forwarded-for").split(",")[0].trim() ||
-    req.socket?.remoteAddress ||
-    "unknown"
-  );
+  const candidates = [
+    header("cf-connecting-ip").trim(),
+    header("x-forwarded-for").split(",")[0].trim(),
+    req.socket?.remoteAddress ?? "",
+  ];
+  return candidates.find((address) => address !== "") ?? "unknown";
 }
 
 // The posted form, or null if it isn't a urlencoded form or is too big.

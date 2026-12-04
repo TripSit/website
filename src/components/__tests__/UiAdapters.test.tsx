@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import AccordionSection, { Accordion } from "../AccordionSection";
 import Proton from "proton-engine";
 import Particles, { frameStep } from "../Particles";
@@ -69,10 +69,12 @@ test("passes expanded state to a caller's accordion indicator", () => {
   expect(screen.getByText("Expanded")).toBeVisible();
 });
 
-// The picker is a menu: open it, then choose.
+// The picker is a menu: open it, then choose. Its button names the current effect.
 const choose = (name: string) => {
-  fireEvent.click(screen.getByRole("button", { name: "Animations" }));
-  fireEvent.click(screen.getByRole("menuitem", { name }));
+  fireEvent.click(screen.getByRole("button", { name: /^Background: / }));
+  fireEvent.click(
+    screen.getByRole("menuitemradio", { name: new RegExp(`^${name}`) }),
+  );
 };
 
 test("changes the background effect", () => {
@@ -86,6 +88,54 @@ test("changes the background effect", () => {
   expect(screen.getByLabelText("Background effect")).toHaveTextContent(
     "cobweb #FFFFFF",
   );
+});
+
+test("names the current effect on the picker and ticks it in the menu (#216)", () => {
+  render(<Particles />);
+  const picker = screen.getByRole("button", {
+    name: "Background: Connections",
+  });
+  expect(picker.closest("#animationButton")).toHaveClass("fixed");
+  choose("Balls");
+  fireEvent.click(screen.getByRole("button", { name: "Background: Balls" }));
+  expect(screen.getByRole("menuitemradio", { name: /^Balls/ })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  expect(
+    screen.getByRole("menuitemradio", { name: "Connections" }),
+  ).toHaveAttribute("aria-checked", "false");
+});
+
+test("offers the picker only while the hero, where the animation shows, is in view (#216)", () => {
+  const hero = document.createElement("section");
+  hero.id = "hero";
+  document.body.append(hero);
+  let report: (entries: { isIntersecting: boolean }[]) => void = () => {};
+  const observe = jest.fn();
+  const disconnect = jest.fn();
+  const original = globalThis.IntersectionObserver;
+  globalThis.IntersectionObserver = jest.fn((callback) => {
+    report = callback;
+    return { observe, disconnect };
+  }) as unknown as typeof IntersectionObserver;
+  try {
+    const { unmount } = render(<Particles />);
+    expect(observe).toHaveBeenCalledWith(hero);
+    const wrapper = () =>
+      screen.getByRole("button", { name: /^Background: /, hidden: true })
+        .parentElement?.parentElement;
+    expect(wrapper()).not.toHaveClass("invisible");
+    act(() => report([{ isIntersecting: false }]));
+    expect(wrapper()).toHaveClass("invisible");
+    act(() => report([{ isIntersecting: true }]));
+    expect(wrapper()).not.toHaveClass("invisible");
+    unmount();
+    expect(disconnect).toHaveBeenCalled();
+  } finally {
+    globalThis.IntersectionObserver = original;
+    hero.remove();
+  }
 });
 
 // Particles ignores a key with no matching effect. Nothing in the menu can produce one,

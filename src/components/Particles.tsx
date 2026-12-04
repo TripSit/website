@@ -88,6 +88,26 @@ export function frameStep(type: TypeProp): number {
   return SLOWED.has(type) ? FRAME_STEP / 2 : FRAME_STEP;
 }
 
+// The animation only shows through the transparent hero; every section below it has its own
+// background. So the picker is offered while the hero still fills a good part of the screen:
+// the root's bottom 40% is left out, and the picker goes once the hero has scrolled above it.
+function useHeroInView(): boolean {
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const hero = document.getElementById("hero");
+    if (!hero || typeof IntersectionObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: "0px 0px -40% 0px" },
+    );
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, []);
+  return inView;
+}
+
 export default function Particles() {
   // Initial effect is 'thick'
   const [effect, setEffect] = useState({
@@ -109,6 +129,9 @@ export default function Particles() {
   };
 
   const reducedMotion = usePrefersReducedMotion();
+  const heroInView = useHeroInView();
+  const current =
+    items.find((item) => item.key === effect.type)?.label ?? effect.type;
 
   // The step is read on every frame, so the current effect changes speed straight away.
   useEffect(() => {
@@ -127,22 +150,25 @@ export default function Particles() {
     <div>
       {/* Particle component */}
       <ParticlesBg {...effect} bg={true} />
-      {/* Floating background-animation picker, tucked under the hero */}
+      {/* Background-animation picker (#216), pinned to the corner of the screen so it's on the
+        first screen on phones too. It shows while the hero is in view, and Ghost fades it out
+        with the hero when the visitor is idle (it targets this id). */}
       <div
         id="animationButton"
-        className="relative z-10 mx-auto -mt-16 flex max-w-6xl justify-end px-5 pb-4"
+        className={`fixed bottom-5 right-5 z-40${heroInView ? "" : " invisible"}`}
       >
         <MenuButton
-          label="Animations"
+          label={`Background: ${current}`}
           aria-label="Background animation"
           items={items}
+          selectedKey={effect.type}
           onAction={(key) => {
             const effectProps = particleEffects.find((e) => e.type === key);
             if (effectProps) changeEffect(effectProps);
           }}
-          className="appearance-none [font:inherit] inline-flex cursor-pointer items-center gap-2 rounded-full border-[1px] border-solid border-line bg-surface/70 px-4 py-2 text-sm text-mute backdrop-blur transition hover:border-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
-          menuClassName="absolute right-0 top-full z-20 mt-2 flex w-44 flex-col rounded-2xl border-[1px] border-solid border-line bg-surface p-1 shadow-2xl shadow-night/60"
-          itemClassName="appearance-none [background:none] [border:none] [font:inherit] w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-ink transition hover:bg-violet/15 hover:text-cyan focus-visible:bg-violet/15 focus-visible:text-cyan focus-visible:outline-none"
+          className="appearance-none [font:inherit] inline-flex cursor-pointer items-center gap-2 rounded-full border-[1px] border-solid border-line bg-surface/80 px-4 py-2 text-sm text-mute shadow-lg shadow-night/60 backdrop-blur transition hover:border-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+          menuClassName="absolute bottom-full right-0 z-20 mb-2 flex w-48 flex-col rounded-2xl border-[1px] border-solid border-line bg-surface p-1 shadow-2xl shadow-night/60"
+          itemClassName="appearance-none [background:none] [border:none] [font:inherit] flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-ink transition hover:bg-violet/15 hover:text-cyan focus-visible:bg-violet/15 focus-visible:text-cyan focus-visible:outline-none aria-checked:text-cyan"
         />
       </div>
     </div>

@@ -164,3 +164,23 @@ test("draws its icons as inline SVG, with no icon font left (#285)", () => {
     container.querySelectorAll('svg[data-icon="bx-check-double"]').length,
   ).toBeGreaterThan(3);
 });
+
+test("offers Discord and email as the contact methods the FAQ points to, with no form", () => {
+  const { container } = render(<Home discord={discord} drugCount={555} />);
+  expect(screen.getByRole("heading", { name: "Contact us" })).toBeVisible();
+  expect(
+    screen
+      .getByRole("heading", { level: 3, name: "Join our Discord" })
+      .closest("a"),
+  ).toHaveAttribute("href", "https://discord.gg/tripsit");
+  expect(
+    screen
+      .getByRole("heading", { level: 3, name: "Email contact@tripsit.me" })
+      .closest("a"),
+  ).toHaveAttribute("href", "mailto:contact@tripsit.me");
+  expect(screen.getByRole("link", { name: "ban appeal form" })).toHaveAttribute(
+    "href",
+    "/appeal",
+  );
+  expect(container.querySelector("#contact form")).toBeNull();
+});

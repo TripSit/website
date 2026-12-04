@@ -21,6 +21,12 @@
   --font-body: var(--font-inter), "Futura", sans-serif;
 }
 
+/* The header is fixed and 5rem (h-20) tall: keep /#faq, /#contact and the other in-page links from
+ * scrolling their heading underneath it. */
+html {
+  scroll-padding-top: 5rem;
+}
+
 body {
   background-color: #0b0e1a;
 }

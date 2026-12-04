@@ -37,7 +37,7 @@ import { DiscordStats, getDiscordStats } from "../utils/discordStats";
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
-import { BxCheckDouble } from "../components/icons";
+import { BiDiscord, BiEnvelope, BxCheckDouble } from "../components/icons";
 
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                         */
@@ -111,6 +111,29 @@ function Section({
 /* ------------------------------------------------------------------ */
 /* Page data                                                           */
 /* ------------------------------------------------------------------ */
+
+// Attributes for links that open another site in a new tab.
+const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" } as const;
+
+// There's deliberately no contact form: forms like that attract spam and abuse (#16).
+const CONTACT_EMAIL = "contact@tripsit.me";
+
+const contactMethods = [
+  {
+    href: "https://discord.gg/tripsit",
+    external: true,
+    icon: <BiDiscord />,
+    title: "Join our Discord",
+    text: "The quickest way to reach the team. Ask in the server and a volunteer will get back to you.",
+  },
+  {
+    href: `mailto:${CONTACT_EMAIL}`,
+    external: false,
+    icon: <BiEnvelope />,
+    title: `Email ${CONTACT_EMAIL}`,
+    text: "For everything else. We're a small volunteer team, so a reply can take a while.",
+  },
+];
 
 const quickLinks = [
   {
@@ -365,10 +388,7 @@ export default function Home({
                   <Comp
                     key={card.title}
                     href={card.href}
-                    {...(card.external && {
-                      target: "_blank",
-                      rel: "noopener noreferrer",
-                    })}
+                    {...(card.external && NEW_TAB)}
                     className="group flex h-full flex-col rounded-2xl border-[1px] border-solid border-line bg-surface/80 p-6 text-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan motion-reduce:hover:translate-y-0"
                   >
                     <span className="mb-4 inline-flex text-3xl text-cyan">
@@ -675,10 +695,7 @@ export default function Home({
                 <Comp
                   key={tool.title}
                   href={tool.href}
-                  {...(external && {
-                    target: "_blank",
-                    rel: "noopener noreferrer",
-                  })}
+                  {...(external && NEW_TAB)}
                   className="group flex h-full flex-col rounded-2xl border-[1px] border-solid border-line bg-surface p-6 transition hover:-translate-y-0.5 hover:border-violet/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan motion-reduce:hover:translate-y-0"
                 >
                   <span className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-violet/15 text-2xl text-violet transition group-hover:bg-violet group-hover:text-night">
@@ -1021,6 +1038,53 @@ export default function Home({
               </p>
             </AccordionSection>
           </Accordion>
+        </Section>
+
+        {/* Contact */}
+        <Section
+          id="contact"
+          title="Contact us"
+          lead="The FAQ didn't answer your question? Reach us on Discord or by email."
+          tint
+        >
+          <ul className="grid list-none gap-6 pl-0 sm:grid-cols-2">
+            {contactMethods.map((method) => (
+              <li key={method.title}>
+                <a
+                  href={method.href}
+                  {...(method.external && NEW_TAB)}
+                  className="group flex h-full flex-col rounded-2xl border-[1px] border-solid border-line bg-surface/80 p-6 text-ink transition hover:-translate-y-0.5 hover:border-violet/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan motion-reduce:hover:translate-y-0"
+                >
+                  <span className="mb-4 inline-flex text-3xl text-cyan">
+                    {method.icon}
+                  </span>
+                  <h3 className="mb-2 font-display text-lg font-semibold text-ink [overflow-wrap:anywhere]">
+                    {method.title}
+                  </h3>
+                  <p className="m-0 text-sm leading-relaxed text-mute">
+                    {method.text}
+                  </p>
+                </a>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-8 text-sm leading-relaxed text-mute">
+            Need help with a drug experience right now?{" "}
+            <Link
+              href="/webchat"
+              className="text-cyan underline underline-offset-2"
+            >
+              Talk to a trip sitter
+            </Link>{" "}
+            instead. Banned from the Discord? Use the{" "}
+            <Link
+              href="/appeal"
+              className="text-cyan underline underline-offset-2"
+            >
+              ban appeal form
+            </Link>
+            .
+          </p>
         </Section>
       </main>
 

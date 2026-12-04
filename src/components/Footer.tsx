@@ -19,6 +19,7 @@ const columns = [
       { label: "About us", href: "/#about" },
       { label: "Rules", href: "/rules" },
       { label: "Terms of service", href: "/terms" },
+      { label: "Contact us", href: "/#contact" },
       {
         label: "TripBot privacy policy",
         href: "/tripbot/privacy",

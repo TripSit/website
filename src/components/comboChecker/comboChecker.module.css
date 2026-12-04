@@ -442,6 +442,11 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+/* The Wayback Machine copy, after the title: smaller, so the source itself leads. */
+.sourceArchive {
+  font-size: 13.5px;
+  white-space: nowrap;
+}
 .sourceAuthor {
   display: block;
   margin-top: 2px;

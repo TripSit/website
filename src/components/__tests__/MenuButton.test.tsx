@@ -155,3 +155,41 @@ test("an unhandled key inside the menu leaves it alone", () => {
   expect(screen.getByRole("menu")).toBeInTheDocument();
   expect(alpha).toHaveFocus();
 });
+
+test("with a selected key, the items are a single choice and the selected one is checked", () => {
+  render(
+    <MenuButton
+      label="Background: Beta"
+      aria-label="Background animation"
+      items={items}
+      selectedKey="b"
+      onAction={jest.fn()}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Background: Beta" }));
+  expect(screen.queryAllByRole("menuitem")).toHaveLength(0);
+  expect(screen.getByRole("menuitemradio", { name: /Beta/ })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  expect(screen.getByRole("menuitemradio", { name: "Alpha" })).toHaveAttribute(
+    "aria-checked",
+    "false",
+  );
+});
+
+test("without a selected key, items are plain menu items with no checked state", () => {
+  openMenu();
+  expect(screen.getByRole("menuitem", { name: "Alpha" })).not.toHaveAttribute(
+    "aria-checked",
+  );
+  expect(screen.getAllByRole("menuitem")).toHaveLength(3);
+});
+
+test("Escape on the button closes a menu that was opened with the mouse", () => {
+  const { button } = openMenu();
+  expect(screen.getByRole("menu")).toBeInTheDocument();
+  fireEvent.keyDown(button, { key: "Escape" });
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(button).toHaveAttribute("aria-expanded", "false");
+});

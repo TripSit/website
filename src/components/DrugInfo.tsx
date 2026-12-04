@@ -922,9 +922,12 @@ function ComboSources({ sources }: Readonly<{ sources: ShownSource[] }>) {
             {archived && (
               <>
                 {" · "}
-                <a href={archived} {...NEW_TAB}>
+                <a
+                  href={archived}
+                  aria-label={`Archived copy of ${title}`}
+                  {...NEW_TAB}
+                >
                   Archived copy
-                  <span className="sr-only"> of {title}</span>
                 </a>
               </>
             )}

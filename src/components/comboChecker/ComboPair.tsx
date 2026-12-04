@@ -76,10 +76,10 @@ function ComboPair({
                     <a
                       href={source.archived}
                       className={styles.sourceArchive}
+                      aria-label={`Archived copy of ${source.title}`}
                       {...NEW_TAB}
                     >
                       Archived copy
-                      <span className="sr-only"> of {source.title}</span>
                     </a>
                   </>
                 )}

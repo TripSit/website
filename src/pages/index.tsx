@@ -1,8 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import React, { ReactNode } from "react";
-import { Navigation, Pagination, A11y } from "swiper/modules";
-import { Swiper, SwiperSlide } from "swiper/react";
 import AccordionSection, { Accordion } from "../components/AccordionSection";
 import { Tooltip } from "@mui/material";
 import JoinInnerOutlinedIcon from "@mui/icons-material/JoinInnerOutlined";
@@ -31,12 +29,9 @@ import logo from "../../public/assets/img/logo.png";
 import Ghost from "../components/Ghost";
 import Particles from "../components/Particles";
 import Counter from "../components/Counter";
+import Testimonials from "../components/Testimonials";
 import { DiscordStats, getDiscordStats } from "../utils/discordStats";
 
-// Import Swiper styles
-import "swiper/css";
-import "swiper/css/navigation";
-import "swiper/css/pagination";
 import { BiDiscord, BiEnvelope, BxCheckDouble } from "../components/icons";
 
 /* ------------------------------------------------------------------ */
@@ -89,7 +84,7 @@ function Section({
       id={id}
       className={`${tint ? "bg-surface/40" : "bg-night"} px-5 py-16 md:py-24`}
     >
-      <div className="mx-auto max-w-6xl" data-aos="fade-up">
+      <div className="mx-auto max-w-6xl" data-reveal="up">
         {title && (
           <header className="mb-10 max-w-3xl md:mb-14">
             <h2 className="font-display text-3xl font-semibold tracking-tight text-ink md:text-4xl">
@@ -336,7 +331,7 @@ export default function Home({
         >
           <div
             className="relative z-10 mx-auto flex max-w-6xl flex-col items-center text-center"
-            data-aos="fade-up"
+            data-reveal="up"
           >
             <h1 className="mb-6">
               <Image
@@ -544,21 +539,23 @@ export default function Home({
         {/* Combo chart */}
         <Section id="about-video" tint>
           <div className="grid items-center gap-10 lg:grid-cols-2">
-            <Link
-              href="/combo"
-              className="block overflow-hidden rounded-2xl border-[1px] border-solid border-line transition hover:border-violet/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
-              data-aos="fade-right"
-            >
-              {/* Half of the 1152px section from lg up, else the section's full width.
-                  Without sizes this fetched the 3840px variant (285 KB). */}
-              <Image
-                src={comboChart}
-                alt="The TripSit drug combination chart"
-                className="h-auto w-full"
-                sizes="(min-width: 1024px) 556px, calc(100vw - 40px)"
-              />
-            </Link>
-            <div data-aos="fade-left">
+            {/* Revealed on a wrapper: the link's own transition is for its hover border. */}
+            <div data-reveal="right">
+              <Link
+                href="/combo"
+                className="block overflow-hidden rounded-2xl border-[1px] border-solid border-line transition hover:border-violet/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+              >
+                {/* Half of the 1152px section from lg up, else the section's full width.
+                    Without sizes this fetched the 3840px variant (285 KB). */}
+                <Image
+                  src={comboChart}
+                  alt="The TripSit drug combination chart"
+                  className="h-auto w-full"
+                  sizes="(min-width: 1024px) 556px, calc(100vw - 40px)"
+                />
+              </Link>
+            </div>
+            <div data-reveal="left">
               <h2 className="font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
                 Our Combo Chart is a cornerstone of the HR scene.
               </h2>
@@ -593,7 +590,7 @@ export default function Home({
 
         {/* Friends */}
         <section id="clients" className="bg-night px-5 py-14">
-          <div className="mx-auto max-w-6xl" data-aos="fade-up">
+          <div className="mx-auto max-w-6xl" data-reveal="up">
             <p className="mb-8 text-center text-sm uppercase tracking-widest text-mute">
               TripSit is friends with...
             </p>
@@ -628,57 +625,7 @@ export default function Home({
           lead="We are so proud of our volunteer force and the work they do! The amount of empathy, compassion and knowledge they bring to the table is astounding. We are so lucky to have them!"
           tint
         >
-          <div className="testimonials-swiper relative px-12">
-            <Swiper
-              className="!pb-12"
-              modules={[Navigation, Pagination, A11y]}
-              spaceBetween={24}
-              slidesPerView={1}
-              breakpoints={{
-                768: { slidesPerView: 2 },
-                1280: { slidesPerView: 3 },
-              }}
-              navigation={{
-                prevEl: ".testimonials-prev",
-                nextEl: ".testimonials-next",
-              }}
-              pagination={{ clickable: true }}
-            >
-              {testimonials.map((quote) => (
-                <SwiperSlide key={quote.name} className="!h-auto">
-                  <figure className="flex h-full flex-col rounded-2xl border-[1px] border-solid border-line bg-surface p-6">
-                    <blockquote className="flex-1 text-sm leading-relaxed text-mute">
-                      <span
-                        aria-hidden
-                        className="mb-2 block font-display text-4xl leading-none text-violet/60"
-                      >
-                        &ldquo;
-                      </span>
-                      {quote.text}
-                    </blockquote>
-                    <figcaption className="mt-5">
-                      <p className="font-display font-semibold text-ink">
-                        {quote.name}
-                      </p>
-                      <p className="text-xs uppercase tracking-widest text-mute">
-                        Discord Member
-                      </p>
-                    </figcaption>
-                  </figure>
-                </SwiperSlide>
-              ))}
-            </Swiper>
-            <button
-              type="button"
-              aria-label="Previous testimonials"
-              className="testimonials-prev swiper-button-prev appearance-none [background:none] [border:none] cursor-pointer !left-0 !top-[calc(50%-1.5rem)]"
-            />
-            <button
-              type="button"
-              aria-label="Next testimonials"
-              className="testimonials-next swiper-button-next appearance-none [background:none] [border:none] cursor-pointer !right-0 !top-[calc(50%-1.5rem)]"
-            />
-          </div>
+          <Testimonials quotes={testimonials} />
         </Section>
 
         {/* Resources */}

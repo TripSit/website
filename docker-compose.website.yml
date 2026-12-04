@@ -44,6 +44,7 @@ services:
       STAFF_KEYCLOAK_CLIENT_SECRET: ${STAFF_KEYCLOAK_CLIENT_SECRET:-}
       STAFF_COOKIE_SECRET: ${STAFF_COOKIE_SECRET:-}
       TRIPBOT_API_URL: ${TRIPBOT_API_URL:-}
+      COMBO_FEEDBACK_GITHUB_TOKEN: ${COMBO_FEEDBACK_GITHUB_TOKEN:-}
     volumes:
       - ./src:/usr/src/app/src
       - ./public:/usr/src/app/public

@@ -71,7 +71,7 @@ describe("comboPairProps", () => {
       author: "Feduccia, A. A., Jerome, L., Mithoefer, M. C., & Holland, J.",
       url: "https://doi.org/10.1007/s00213-020-05710-w",
     });
-    expect(props.suggestUrl).toContain("discussions/new");
+    expect(props.suggestUrl).toBe("/combo/feedback?first=mdma&second=ssris");
     expect(props.reviewsUrl).toContain("/issues?q=");
   });
 
@@ -110,10 +110,8 @@ describe("the page", () => {
       "https://github.com/TripSit/drugs/issues?q=in%3Atitle+MDMA+SSRIs",
     );
     expect(
-      screen
-        .getByRole("link", { name: "suggest a change" })
-        .getAttribute("href"),
-    ).toMatch(/^https:\/\/github\.com\/TripSit\/drugs\/discussions\/new\?/);
+      screen.getByRole("link", { name: "suggest a change" }),
+    ).toHaveAttribute("href", "/combo/feedback?first=mdma&second=ssris");
     expect(
       screen.getByRole("link", { name: "Check another combination" }),
     ).toHaveAttribute("href", "/combo");

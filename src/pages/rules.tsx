@@ -14,7 +14,7 @@ export default function RulesPage({ html }: Readonly<Props>) {
   return (
     <LegalPage
       title="Rules"
-      updated="16 November 2026"
+      updated="4 December 2026"
       path="/rules"
       description="A summary of the rules for TripSit's Discord server, and where to appeal a ban."
       html={html}

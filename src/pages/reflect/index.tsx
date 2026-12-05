@@ -224,7 +224,7 @@ export default function ReflectPage() {
           className="pointer-events-none absolute -top-40 right-0 h-[28rem] w-[28rem] rounded-full bg-violet/20 blur-3xl"
         />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
-          <div data-aos="fade-up">
+          <div data-reveal="up">
             <p className="mb-5 inline-flex items-center gap-2 rounded-full border-[1px] border-solid border-line bg-surface/70 px-3 py-1 text-xs uppercase tracking-widest text-mute">
               {"A TripSit project"}
             </p>
@@ -255,7 +255,7 @@ export default function ReflectPage() {
               or subscriptions. For adults 18 and over.
             </p>
           </div>
-          <div data-aos="fade-up" data-aos-delay="150">
+          <div data-reveal="up" className="[--reveal-delay:150ms]">
             <TimelinePreview />
           </div>
         </div>
@@ -263,7 +263,7 @@ export default function ReflectPage() {
 
       {/* Features */}
       <section id="features" className="bg-surface/40 px-5 py-16 md:py-24">
-        <div className="mx-auto max-w-6xl" data-aos="fade-up">
+        <div className="mx-auto max-w-6xl" data-reveal="up">
           <SectionHeading
             title="What it does"
             lead="Reflect keeps a record of what you took, when, and how it went, alongside the reference information you'd otherwise go looking for."
@@ -278,7 +278,7 @@ export default function ReflectPage() {
 
       {/* Privacy */}
       <section id="privacy" className="scroll-mt-20 px-5 py-16 md:py-24">
-        <div className="mx-auto max-w-6xl" data-aos="fade-up">
+        <div className="mx-auto max-w-6xl" data-reveal="up">
           <SectionHeading
             title="Where your data goes"
             lead="Reflect records sensitive things, so here is exactly what happens to them on Android."

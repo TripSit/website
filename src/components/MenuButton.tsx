@@ -11,7 +11,11 @@ import {
 // site used it in one place, and it brought the React Aria stack with it.
 //
 // Keyboard: Enter/Space/Down opens and focuses the first item, Up opens on the last,
-// Up/Down move, Home/End jump, Escape closes and returns focus to the button, Tab closes.
+// Up/Down move, Home/End jump, Escape closes (from an item or the button) and returns focus to
+// the button, Tab closes.
+//
+// With selectedKey, the items are a single-choice list (menuitemradio): the selected one is
+// aria-checked and shows a tick.
 
 export type MenuItem = Readonly<{ key: string; label: string }>;
 
@@ -19,6 +23,7 @@ type MenuButtonProps = Readonly<{
   label: string;
   items: readonly MenuItem[];
   onAction: (key: string) => void;
+  selectedKey?: string;
   "aria-label": string;
   className?: string;
   menuClassName?: string;
@@ -29,6 +34,7 @@ export default function MenuButton({
   label,
   items,
   onAction,
+  selectedKey,
   "aria-label": ariaLabel,
   className,
   menuClassName,
@@ -39,6 +45,7 @@ export default function MenuButton({
   const containerRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const checkable = selectedKey !== undefined;
 
   const close = useCallback((returnFocus: boolean) => {
     setOpen(false);
@@ -89,6 +96,10 @@ export default function MenuButton({
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       openAt(items.length - 1);
+    } else if (event.key === "Escape" && open) {
+      // Opened with the mouse, focus stays on the button; Escape still closes it.
+      event.preventDefault();
+      setOpen(false);
     }
   };
 
@@ -150,7 +161,8 @@ export default function MenuButton({
             <button
               key={item.key}
               type="button"
-              role="menuitem"
+              role={checkable ? "menuitemradio" : "menuitem"}
+              aria-checked={checkable ? item.key === selectedKey : undefined}
               ref={(node) => {
                 itemRefs.current[index] = node;
               }}
@@ -162,6 +174,9 @@ export default function MenuButton({
               className={itemClassName}
             >
               {item.label}
+              {item.key === selectedKey ? (
+                <span aria-hidden="true">✓</span>
+              ) : null}
             </button>
           ))}
         </div>

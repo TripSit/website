@@ -3,6 +3,8 @@ import type { ComboPairProps } from "../../utils/comboPair.server";
 import ComboFrame from "./ComboFrame";
 import styles from "./comboChecker.module.css";
 
+const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" } as const;
+
 // One combination's page: its rating and what the rating means, the drug team's explanation
 // and sources, and where to see past reviews or suggest a change. Everything comes in as
 // props, so the page doesn't load the combination database.
@@ -62,15 +64,24 @@ function ComboPair({
             {sources.map((source) => (
               <li key={`${source.title}|${source.url}`}>
                 {source.url ? (
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <a href={source.url} {...NEW_TAB}>
                     {source.title}
                   </a>
                 ) : (
                   source.title
+                )}
+                {source.archived && (
+                  <>
+                    {" · "}
+                    <a
+                      href={source.archived}
+                      className={styles.sourceArchive}
+                      aria-label={`Archived copy of ${source.title}`}
+                      {...NEW_TAB}
+                    >
+                      Archived copy
+                    </a>
+                  </>
                 )}
                 {source.author && (
                   <span className={styles.sourceAuthor}>{source.author}</span>

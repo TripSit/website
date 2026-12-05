@@ -824,6 +824,12 @@ test("links combinations on the chart to their page and folds away their sources
                   url: "https://doi.org/10.1007/s00213-022-06083-y",
                 },
                 { title: "A book without a link" },
+                {
+                  archived:
+                    "https://web.archive.org/web/20250101000000/https://www.erowid.org/experiences/exp.php?ID=1",
+                  title: "An experience report",
+                  url: "https://www.erowid.org/experiences/exp.php?ID=1",
+                },
               ],
             },
             dextromethorphan: { status: "Dangerous", note: "Serotonin." },
@@ -843,11 +849,24 @@ test("links combinations on the chart to their page and folds away their sources
   // Pregabalin isn't on the chart yet, so it has no page to link to.
   expect(screen.getByText("Pregabalin").closest("a")).toBeNull();
 
-  expect(screen.getByText("Sources (2)").tagName).toBe("SUMMARY");
+  expect(screen.getByText("Sources (3)").tagName).toBe("SUMMARY");
   expect(
     screen.getByRole("link", { name: "Drug-drug interactions", hidden: true }),
   ).toHaveAttribute("href", "https://doi.org/10.1007/s00213-022-06083-y");
   expect(screen.getByText("A book without a link").closest("a")).toBeNull();
+  // A Wayback Machine copy, for a page that could disappear (#198).
+  expect(
+    screen.getByRole("link", {
+      name: "Archived copy of An experience report",
+      hidden: true,
+    }),
+  ).toHaveAttribute(
+    "href",
+    "https://web.archive.org/web/20250101000000/https://www.erowid.org/experiences/exp.php?ID=1",
+  );
+  expect(
+    screen.getAllByRole("link", { name: /^Archived copy/, hidden: true }),
+  ).toHaveLength(1);
 });
 
 test("doesn't link a factsheet that isn't on the chart", () => {

@@ -47,18 +47,29 @@ body {
   color: inherit;
 }
 
-/* Swiper chrome in brand colors (testimonials slider) */
-.testimonials-swiper {
-  --swiper-theme-color: #a06bff;
-  --swiper-navigation-size: 28px;
-}
-
-/* AOS never leaves content hidden for people who opt out of motion */
-@media (prefers-reduced-motion: reduce) {
-  [data-aos] {
-    transition: none !important;
-    animation: none !important;
-    transform: none !important;
-    opacity: 1 !important;
+/*
+ * Scroll-in animations (#285, replacing AOS). src/utils/scrollReveal.ts marks the page ready
+ * and each [data-reveal] element as it scrolls into view. Until then, and for people who ask
+ * for less motion, nothing is hidden or moved.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-ready [data-reveal] {
+    transition:
+      opacity 1s ease-in-out var(--reveal-delay, 0s),
+      translate 1s ease-in-out var(--reveal-delay, 0s);
+  }
+  .reveal-ready [data-reveal]:not([data-revealed]) {
+    opacity: 0;
+    translate: 0 2.5rem;
+  }
+  /* From the side only where there's room beside it; narrower screens fade it up instead, so
+   * nothing pokes out past the edge of the page. */
+  @media (min-width: 1024px) {
+    .reveal-ready [data-reveal="left"]:not([data-revealed]) {
+      translate: 3rem 0;
+    }
+    .reveal-ready [data-reveal="right"]:not([data-revealed]) {
+      translate: -3rem 0;
+    }
   }
 }

@@ -1,19 +1,10 @@
 import { render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
 import Home, { getStaticProps } from "@/pages";
 import { getDiscordStats } from "@/utils/discordStats";
 import drugs from "tripsit_drug_db/drugs.json";
 import { useCountUp } from "react-countup";
 
 jest.mock("@/utils/discordStats");
-jest.mock("swiper/modules", () => ({}));
-jest.mock("swiper/css", () => ({}));
-jest.mock("swiper/css/navigation", () => ({}));
-jest.mock("swiper/css/pagination", () => ({}));
-jest.mock("swiper/react", () => ({
-  Swiper: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  SwiperSlide: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-}));
 jest.mock("next/dynamic", () => () => () => null);
 jest.mock("react-countup", () => ({
   useCountUp: jest.fn(() => ({ start: jest.fn() })),
@@ -183,4 +174,17 @@ test("offers Discord and email as the contact methods the FAQ points to, with no
     "/appeal",
   );
   expect(container.querySelector("#contact form")).toBeNull();
+});
+
+test("shows the testimonials and scroll-in sections without AOS or Swiper (#285)", () => {
+  const { container } = render(<Home discord={discord} drugCount={555} />);
+  const quotes = screen.getByRole("list", { name: "Testimonials" });
+  expect(quotes.querySelectorAll("li").length).toBeGreaterThan(1);
+  expect(container.querySelector("[data-aos], .swiper")).toBeNull();
+  // Every section fades up; the combo chart and its text come in from either side.
+  const reveals = [...container.querySelectorAll("[data-reveal]")].map(
+    (element) => element.getAttribute("data-reveal"),
+  );
+  expect(reveals.filter((way) => way === "up").length).toBeGreaterThan(5);
+  expect(reveals.filter((way) => way !== "up")).toEqual(["right", "left"]);
 });

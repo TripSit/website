@@ -69,8 +69,8 @@ temporary development Discord channels/role. It verifies real private-thread
 webhooks, shared helper controls, conversation isolation, closure, and deletion.
 Its synthetic helper replies are bot-authored, with Gateway content confirmed.
 
-The private-thread-only probe is `scripts/verify-private-thread-webhook.cjs`;
-run it through Node in the development TripBot container (its dependencies and
+The private-thread-only probe is `scripts/verify-private-thread-webhook.mjs`;
+pipe it to `docker exec -i tripbot node --input-type=module` in the development TripBot container (its dependencies and
 credentials are not part of the website). It refuses production/other guilds and
 removes its temporary resources. On 2026-12-09 webhook posting succeeded in private,
 archived, and locked/archived threads; backend session authorization therefore

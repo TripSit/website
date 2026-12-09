@@ -41,6 +41,7 @@
     "@mui/x-date-pickers": "^9.18.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@tanstack/react-query": "^5.107.1",
+    "@widgetbot/react-embed": "^1.11.3",
     "apexcharts": "^8.9.1",
     "autoprefixer": "^10.7.1",
     "axios": "^1.21.1",

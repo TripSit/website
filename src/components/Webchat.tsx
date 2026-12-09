@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { SubmitEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import styles from "./webchat.module.css";
 
@@ -51,8 +51,8 @@ async function api<T>(path: string, method = "GET", body?: object): Promise<T> {
   if (!response.ok)
     throw new ChatError(
       response.status,
-      result.error ||
-        result.message ||
+      result.error ??
+        result.message ??
         "Chat could not connect. Please try again.",
     );
   return result;
@@ -125,12 +125,12 @@ export default function Webchat() {
       } catch (failure) {
         if (!onPollFailure(failure, initial)) return;
       }
-      if (!cancelled)
-        timer = setTimeout(() => {
-          if (document.hidden) timer = setTimeout(() => void poll(), 30000);
-          else void poll();
-        }, delay);
+      if (!cancelled) timer = setTimeout(schedulePoll, delay);
     };
+    function schedulePoll() {
+      if (document.hidden) timer = setTimeout(poll, 30000);
+      else void poll();
+    }
     void poll(true);
     return () => {
       cancelled = true;
@@ -143,7 +143,7 @@ export default function Webchat() {
       log.current.scrollTop = log.current.scrollHeight;
   }, [chat?.messages]);
 
-  async function requestHelp(event: FormEvent<HTMLFormElement>) {
+  async function requestHelp(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const data = new FormData(event.currentTarget);
@@ -173,7 +173,7 @@ export default function Webchat() {
       setBusy(false);
     }
   }
-  async function send(event: FormEvent) {
+  async function send(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !chat || !active.has(chat.status)) return;
     const message = pending ?? {
@@ -246,9 +246,9 @@ export default function Webchat() {
           <h1>A place to talk it through.</h1>
           <p>One conversation with our volunteer support team.</p>
         </div>
-        <span className={styles.connection} role="status">
+        <output className={styles.connection}>
           {connected ? "Connected" : "Connecting…"}
-        </span>
+        </output>
       </header>
       <p className={styles.notice}>
         We’re volunteers, not medical professionals. If this is a medical
@@ -446,7 +446,7 @@ export default function Webchat() {
             <a href="https://wiki.tripsit.me/wiki/Privacy_Policy">
               Privacy policy
             </a>
-            .
+            {"."}
           </p>
           {chat && !["EXPIRED", "DELETED"].includes(chat.status) && (
             <>

@@ -3,8 +3,8 @@
 `/webchat` now hosts a small support conversation instead of the WidgetBot embed.
 The `chat.tripsit.me` redirect remains unchanged. Visitors choose a name and answer
 TripBot's existing triage/situation questions, then see only their support thread.
-The page omits the full site navigation and Discord channel list. WidgetBot and
-its transitive packages were removed through npm.
+The page omits the full site navigation and Discord channel list. The unused WidgetBot dependency is retained for now; removing it is a separate
+dependency change requiring code-owner review.
 
 TripBot owns guest sessions, private thread creation, webhook delivery, replies,
 helper controls, reminders, and retention. See the sibling repository's

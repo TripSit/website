@@ -68,7 +68,7 @@ export default function AppealReviewPage({ access, name }: Readonly<Props>) {
         <meta name="robots" content="noindex,nofollow" />
       </NextHead>
       <header className="border-b border-line">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-[20px] py-[20px]">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-[20px] py-[20px]">
           <Link href="/" className="text-cyan">
             ← TripSit
           </Link>

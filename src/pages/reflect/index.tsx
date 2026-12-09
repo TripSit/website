@@ -72,7 +72,7 @@ const privacyPoints: Point[] = [
 ];
 
 const outlineButton =
-  "inline-flex items-center justify-center gap-2 rounded-full border-[1px] border-solid border-line px-6 py-3 text-sm text-ink transition hover:border-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
+  "inline-flex items-center justify-center gap-2 rounded-full border-[1px] border-solid border-line px-6 py-4 text-sm text-ink transition hover:border-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 
 function SectionHeading({
   title,
@@ -83,7 +83,7 @@ function SectionHeading({
       <h2 className="m-0 font-display text-3xl font-semibold tracking-tight text-ink md:text-4xl">
         {title}
       </h2>
-      <p className="mb-0 mt-4 text-base leading-relaxed text-mute md:text-lg">
+      <p className="mb-0 mt-6 text-base leading-relaxed text-mute md:text-lg">
         {lead}
       </p>
     </header>
@@ -93,7 +93,7 @@ function SectionHeading({
 function PointCard({ point }: Readonly<{ point: Point }>) {
   return (
     <div className="h-full rounded-2xl border-[1px] border-solid border-line bg-surface/60 p-6">
-      <span className="mb-4 inline-flex text-3xl text-cyan">{point.icon}</span>
+      <span className="mb-6 inline-flex text-3xl text-cyan">{point.icon}</span>
       <h3 className="mb-2 font-display text-lg font-semibold text-ink">
         {point.title}
       </h3>
@@ -112,11 +112,11 @@ function TimelinePreview() {
         doses
       </figcaption>
       <div aria-hidden="true">
-        <div className="mb-5 flex items-center justify-between">
+        <div className="mb-12 flex items-center justify-between">
           <span className="font-display text-sm font-semibold text-ink">
             Active session
           </span>
-          <span className="rounded-full bg-cyan/15 px-3 py-1 text-xs font-medium text-cyan">
+          <span className="rounded-full bg-cyan/15 px-4 py-1 text-xs font-medium text-cyan">
             Peak
           </span>
         </div>
@@ -193,13 +193,13 @@ function TimelinePreview() {
             </text>
           ))}
         </svg>
-        <ul className="m-0 mt-5 list-none space-y-2 pl-0 text-sm">
-          <li className="flex items-center gap-3 text-ink">
+        <ul className="m-0 mt-12 list-none space-y-2 pl-0 text-sm">
+          <li className="flex items-center gap-4 text-ink">
             <span className="h-2.5 w-2.5 rounded-full bg-violet" />
             {"Dose 1"}
             <span className="ml-auto text-mute">2h 10m in</span>
           </li>
-          <li className="flex items-center gap-3 text-ink">
+          <li className="flex items-center gap-4 text-ink">
             <span className="h-2.5 w-2.5 rounded-full bg-cyan" />
             {"Dose 2"}
             <span className="ml-auto text-mute">+1h 15m</span>
@@ -218,38 +218,38 @@ export default function ReflectPage() {
       description="Reflect is TripSit's harm-reduction journal for Android and iPhone: log what you took and how it went, and see an estimated effect timeline. Free, and everything stays on your phone."
     >
       {/* Hero */}
-      <section className="relative overflow-hidden px-5 pb-16 pt-12 md:pb-24 md:pt-20">
+      <section className="relative overflow-hidden px-12 pb-16 pt-12 md:pb-24 md:pt-20">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-40 right-0 h-[28rem] w-[28rem] rounded-full bg-violet/20 blur-3xl"
         />
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2">
           <div data-reveal="up">
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border-[1px] border-solid border-line bg-surface/70 px-3 py-1 text-xs uppercase tracking-widest text-mute">
+            <p className="mb-12 inline-flex items-center gap-2 rounded-full border-[1px] border-solid border-line bg-surface/70 px-4 py-1 text-xs uppercase tracking-widest text-mute">
               {"A TripSit project"}
             </p>
             <h1 className="m-0 font-display text-5xl font-semibold tracking-tight text-ink md:text-6xl">
               Reflect
             </h1>
-            <p className="mb-0 mt-5 max-w-xl font-display text-xl text-ink md:text-2xl">
+            <p className="mb-0 mt-12 max-w-xl font-display text-xl text-ink md:text-2xl">
               An experience journal for the substances you take: what, when, and
               how it went.
             </p>
-            <p className="mb-0 mt-4 max-w-xl leading-relaxed text-mute">
+            <p className="mb-0 mt-6 max-w-xl leading-relaxed text-mute">
               Log a session and Reflect estimates its effect timeline, so you
               can see where you are instead of piecing it together afterwards.
               Everything you enter stays on your phone.
             </p>
-            <div className="mt-8 flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div className="mt-8 flex flex-col gap-6 sm:flex-row sm:items-center">
               <a
                 href={DISCORD_URL}
-                className={`${solidButton} inline-flex items-center justify-center gap-2 bg-violet px-6 py-3`}
+                className={`${solidButton} inline-flex items-center justify-center gap-2 bg-violet px-6 py-4`}
               >
                 <BiDiscord />
                 {"Join the Reflect Discord"}
               </a>
             </div>
-            <p className="mb-0 mt-4 text-sm text-mute">
+            <p className="mb-0 mt-6 text-sm text-mute">
               Coming soon to Google Play and the App Store. Until then, join the
               beta on the Reflect Discord. Free, with no ads, in-app purchases
               or subscriptions. For adults 18 and over.
@@ -262,13 +262,13 @@ export default function ReflectPage() {
       </section>
 
       {/* Features */}
-      <section id="features" className="bg-surface/40 px-5 py-16 md:py-24">
+      <section id="features" className="bg-surface/40 px-12 py-16 md:py-24">
         <div className="mx-auto max-w-6xl" data-reveal="up">
           <SectionHeading
             title="What it does"
             lead="Reflect keeps a record of what you took, when, and how it went, alongside the reference information you'd otherwise go looking for."
           />
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-12 sm:grid-cols-2 lg:grid-cols-3">
             {features.map((feature) => (
               <PointCard key={feature.title} point={feature} />
             ))}
@@ -277,18 +277,18 @@ export default function ReflectPage() {
       </section>
 
       {/* Privacy */}
-      <section id="privacy" className="scroll-mt-20 px-5 py-16 md:py-24">
+      <section id="privacy" className="scroll-mt-20 px-12 py-16 md:py-24">
         <div className="mx-auto max-w-6xl" data-reveal="up">
           <SectionHeading
             title="Where your data goes"
             lead="Reflect records sensitive things, so here is exactly what happens to them on Android."
           />
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="grid gap-12 md:grid-cols-3">
             {privacyPoints.map((point) => (
               <PointCard key={point.title} point={point} />
             ))}
           </div>
-          <div className="mt-8 flex flex-col gap-4 sm:flex-row">
+          <div className="mt-8 flex flex-col gap-6 sm:flex-row">
             <Link href="/reflect/privacy" className={outlineButton}>
               Read the privacy policy
             </Link>
@@ -300,9 +300,9 @@ export default function ReflectPage() {
       </section>
 
       {/* Disclaimer */}
-      <section className="px-5 pb-16 md:pb-24">
+      <section className="px-12 pb-16 md:pb-24">
         <div className="mx-auto max-w-6xl">
-          <div className="flex gap-4 rounded-2xl border-[1px] border-solid border-amber/40 bg-amber/5 p-6">
+          <div className="flex gap-6 rounded-2xl border-[1px] border-solid border-amber/40 bg-amber/5 p-6">
             <BiExclamationTriangle className="mt-0.5 text-xl text-amber" />
             <p className="m-0 text-sm leading-relaxed text-mute">
               <strong className="text-ink">

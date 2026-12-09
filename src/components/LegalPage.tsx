@@ -3,9 +3,9 @@ import type { ReactNode } from "react";
 import PageShell from "./PageShell";
 import { BiArrowLeft } from "./icons";
 
-// Typography for the legal text itself. No Tailwind preflight here, so the
-// child margins are set explicitly to beat Bootstrap's heading, paragraph and
-// list rules. Nested ordered lists count 1, a, i, so rules read as "4b".
+// Typography for the legal text itself. The child margins are set explicitly,
+// since the base styles (src/styles/base.css) give headings, paragraphs and
+// lists margins of their own. Nested ordered lists count 1, a, i, so rules read as "4b".
 // Headings clear the fixed header when a #section link jumps to them. Long
 // URLs used as link text wrap, so they can't widen the page on a phone.
 const proseClass =
@@ -61,7 +61,7 @@ export default function LegalPage({
           >
             {title}
           </h1>
-          <p className="mb-0 mt-3 text-sm text-mute">Last updated: {updated}</p>
+          <p className="mb-0 mt-4 text-sm text-mute">Last updated: {updated}</p>
           {html === undefined ? (
             <div className={proseClass}>{children}</div>
           ) : (

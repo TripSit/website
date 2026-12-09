@@ -1,0 +1,222 @@
+/*
+ * Base styles for plain elements (#285). Loaded in Tailwind's base layer, after preflight.
+ *
+ * Until Bootstrap was removed, its Reboot and the Bootswatch Cyborg theme gave plain elements
+ * their look: heading sizes, paragraph and list spacing, link and code colours. The older pages
+ * (legal pages, calculators, factsheets, the appeal page's text) rely on that, so the rules
+ * that made a visible difference are kept here, with Cyborg's values.
+ *
+ * Everything in a layer loses to unlayered CSS, so public/assets/css/style.css and every
+ * Tailwind utility still override these, as they overrode Bootstrap.
+ */
+
+body {
+  font-family:
+    Roboto,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #adafae;
+  background-color: #060606;
+}
+
+hr {
+  margin: 1rem 0;
+  color: inherit;
+  border: 0;
+  border-top: 1px solid;
+  opacity: 0.25;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #fff;
+}
+
+/* Cyborg's sizes: fluid on narrower screens, fixed from 1200px. */
+h1 {
+  font-size: calc(1.525rem + 3.3vw);
+}
+h2 {
+  font-size: calc(1.425rem + 2.1vw);
+}
+h3 {
+  font-size: calc(1.375rem + 1.5vw);
+}
+h4 {
+  font-size: calc(1.325rem + 0.9vw);
+}
+h5 {
+  font-size: calc(1.275rem + 0.3vw);
+}
+h6 {
+  font-size: 1rem;
+}
+@media (min-width: 1200px) {
+  h1 {
+    font-size: 4rem;
+  }
+  h2 {
+    font-size: 3rem;
+  }
+  h3 {
+    font-size: 2.5rem;
+  }
+  h4 {
+    font-size: 2rem;
+  }
+  h5 {
+    font-size: 1.5rem;
+  }
+}
+
+p {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+
+ol,
+ul {
+  padding-left: 2rem;
+}
+ul {
+  list-style: disc;
+}
+ul ul {
+  list-style: circle;
+}
+ul ul ul {
+  list-style: square;
+}
+ol {
+  list-style: decimal;
+}
+dl,
+ol,
+ul {
+  margin-top: 0;
+  margin-bottom: 1rem;
+}
+ol ol,
+ol ul,
+ul ol,
+ul ul {
+  margin-bottom: 0;
+}
+dt {
+  font-weight: 700;
+}
+dd {
+  margin-bottom: 0.5rem;
+  margin-left: 0;
+}
+blockquote,
+figure {
+  margin: 0 0 1rem;
+}
+
+small {
+  font-size: 0.875em;
+}
+
+a {
+  color: #2a9fd6;
+  text-decoration: underline;
+}
+a:hover {
+  color: #227fab;
+}
+a:not([href]):not([class]),
+a:not([href]):not([class]):hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family:
+    SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
+    monospace;
+  font-size: 1em;
+}
+pre {
+  display: block;
+  margin-top: 0;
+  margin-bottom: 1rem;
+  overflow: auto;
+  font-size: 0.875em;
+}
+code {
+  font-size: 0.875em;
+  color: #e83e8c;
+  overflow-wrap: break-word;
+}
+a > code,
+pre code {
+  color: inherit;
+}
+pre code {
+  font-size: inherit;
+}
+
+/* Images, icons and frames sit in the line of text, as they did; preflight makes them blocks. */
+img,
+svg,
+video,
+canvas,
+audio,
+iframe,
+embed,
+object {
+  display: inline;
+  vertical-align: middle;
+}
+
+optgroup {
+  font-weight: 700;
+}
+
+label,
+output {
+  display: inline-block;
+}
+legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  font-size: calc(1.275rem + 0.3vw);
+}
+@media (min-width: 1200px) {
+  legend {
+    font-size: 1.5rem;
+  }
+}
+legend + * {
+  clear: left;
+}
+summary {
+  cursor: pointer;
+}
+[role="button"],
+button:not(:disabled),
+[type="button"]:not(:disabled),
+[type="reset"]:not(:disabled),
+[type="submit"]:not(:disabled) {
+  cursor: pointer;
+}

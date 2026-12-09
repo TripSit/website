@@ -61,7 +61,7 @@ function Answers({ appeal }: Readonly<{ appeal: ReviewAppeal }>) {
     ["Additional information", appeal.extra],
   ];
   return (
-    <dl className="my-4 grid gap-4">
+    <dl className="my-6 grid gap-6">
       {questions
         .filter(([, answer]) => answer)
         .map(([question, answer]) => (
@@ -88,7 +88,7 @@ function ConfirmDecision({
   onCancel: () => void;
 }>) {
   return (
-    <div className="mt-3 rounded-lg border border-line p-3">
+    <div className="mt-4 rounded-lg border border-line p-4">
       <p>{confirmPrompts[decision]}</p>
       <div className="flex flex-wrap gap-2">
         <button
@@ -127,7 +127,7 @@ function DecisionForm({
   }
 
   return (
-    <div className="border-t border-line pt-4">
+    <div className="border-t border-line pt-6">
       <label
         htmlFor={`response-${appeal.id}`}
         className="mb-2 block font-semibold"
@@ -160,7 +160,7 @@ function DecisionForm({
         />
       )}
       {!confirm && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
             className={primary}
@@ -188,7 +188,7 @@ function ReviewedNote({ appeal }: Readonly<{ appeal: ReviewAppeal }>) {
     ? new Date(appeal.decided_at).toLocaleString()
     : "previously";
   return (
-    <div className="border-t border-line pt-3">
+    <div className="border-t border-line pt-4">
       <p className="text-sm text-mute">Reviewed {decided}</p>
       <p className="whitespace-pre-wrap break-words">
         {appeal.response_message}
@@ -208,7 +208,7 @@ function AppealCard({
       className="rounded-2xl border border-line bg-surface p-[20px]"
       aria-label={`Appeal from ${member}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-xl text-ink">
             {appeal.username ?? "Discord member"}
@@ -222,7 +222,7 @@ function AppealCard({
             </time>
           </p>
         </div>
-        <span className="rounded-full border border-line px-3 py-1 text-sm">
+        <span className="rounded-full border border-line px-4 py-1 text-sm">
           {labels[appeal.status]}
         </span>
       </div>
@@ -296,14 +296,14 @@ export default function AppealReview() {
 
   return (
     <section className={styles.queue} aria-label="Appeal review queue">
-      <div className="mb-[20px] flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-[20px] flex flex-wrap items-center justify-between gap-4">
         <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
           <legend className="sr-only">Filter appeals</legend>
           {(Object.keys(labels) as Status[]).map((value) => (
             <button
               type="button"
               key={value}
-              className={status === value ? "btn btn-primary" : button}
+              className={status === value ? styles.primary : button}
               disabled={busy}
               aria-pressed={status === value}
               onClick={() => {
@@ -340,7 +340,7 @@ export default function AppealReview() {
           {queue.data.appeals.length === 0 && (
             <p>No {labels[status].toLowerCase()} appeals on this page.</p>
           )}
-          <div className="grid gap-5" aria-busy={waiting}>
+          <div className="grid gap-12" aria-busy={waiting}>
             {queue.data.appeals.map((appeal) => (
               <AppealCard
                 key={appeal.id}
@@ -350,7 +350,7 @@ export default function AppealReview() {
               />
             ))}
           </div>
-          <div className="mt-5 flex items-center gap-3">
+          <div className="mt-12 flex items-center gap-4">
             <button
               type="button"
               className={button}

@@ -39,16 +39,15 @@ import { BiDiscord, BiEnvelope, BxCheckDouble } from "../components/icons";
 /* ------------------------------------------------------------------ */
 
 const accordionItemClassNames = {
-  // hairline divider as box-shadow: border utilities lose the cascade fight
-  // against bootstrap's border rules here
+  // hairline divider, drawn as a box-shadow
   base: "shadow-[0_1px_0_0_rgba(42,49,82,0.6)] last:shadow-none",
-  // flex collapses the h2 heading slot to the trigger height (bootstrap's
+  // flex collapses the h2 heading slot to the trigger height (the base
   // heading font-size otherwise adds a phantom line box)
   heading: "m-0 flex",
-  // appearance/background/border resets: no Tailwind preflight here, so the
-  // trigger <button> keeps its grey UA chrome unless stripped explicitly
+  // appearance/background/border resets, from before Tailwind's preflight
+  // stripped the button's grey browser chrome itself
   trigger:
-    "appearance-none [background:none] [border:none] [font:inherit] w-full flex items-center gap-4 py-4 text-left cursor-pointer transition hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan",
+    "appearance-none [background:none] [border:none] [font:inherit] w-full flex items-center gap-6 py-6 text-left cursor-pointer transition hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan",
   titleWrapper: "flex-1",
   title: "font-display text-lg md:text-xl font-medium text-ink",
   indicator:
@@ -82,7 +81,7 @@ function Section({
   return (
     <section
       id={id}
-      className={`${tint ? "bg-surface/40" : "bg-night"} px-5 py-16 md:py-24`}
+      className={`${tint ? "bg-surface/40" : "bg-night"} px-12 py-16 md:py-24`}
     >
       <div className="mx-auto max-w-6xl" data-reveal="up">
         {title && (
@@ -91,7 +90,7 @@ function Section({
               {title}
             </h2>
             {lead && (
-              <p className="mt-4 text-base leading-relaxed text-mute md:text-lg">
+              <p className="mt-6 text-base leading-relaxed text-mute md:text-lg">
                 {lead}
               </p>
             )}
@@ -327,7 +326,7 @@ export default function Home({
           reads as a lazy-fullscreen animation once the content fades (Ghost) */}
         <section
           id="hero"
-          className="relative flex min-h-svh flex-col justify-center px-5 pb-20 pt-28 md:pt-36"
+          className="relative flex min-h-svh flex-col justify-center px-12 pb-20 pt-28 md:pt-36"
         >
           <div
             className="relative z-10 mx-auto flex max-w-6xl flex-col items-center text-center"
@@ -347,7 +346,7 @@ export default function Home({
             </p>
 
             {onlineNow > 0 && (
-              <p className="mt-5 inline-flex items-center gap-2.5 rounded-full border-[1px] border-solid border-line bg-surface/70 px-4 py-1.5 text-sm text-mute backdrop-blur">
+              <p className="mt-12 inline-flex items-center gap-2.5 rounded-full border-[1px] border-solid border-line bg-surface/70 px-6 py-1.5 text-sm text-mute backdrop-blur">
                 <span className="relative flex h-2 w-2" aria-hidden>
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-cyan opacity-60 motion-reduce:animate-none" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-cyan" />
@@ -361,7 +360,7 @@ export default function Home({
               </p>
             )}
 
-            <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row">
+            <div className="mt-8 flex flex-col items-center gap-6 sm:flex-row">
               <Link
                 href="/webchat"
                 className={`${solidButton} bg-violet px-8 py-3.5 font-display text-base`}
@@ -370,13 +369,13 @@ export default function Home({
               </Link>
               <Link
                 href="/combo"
-                className={`${solidButton} bg-cyan px-8 py-3.5 font-display text-base shadow-lg shadow-cyan/25`}
+                className={`${solidButton} bg-cyan px-8 py-3.5 font-display text-base shadow-[0_1rem_3rem_rgba(0,0,0,0.175)] shadow-cyan/25`}
               >
                 Check drug combinations
               </Link>
             </div>
 
-            <div className="mt-16 grid w-full grid-cols-1 gap-4 text-left sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-16 grid w-full grid-cols-1 gap-6 text-left sm:grid-cols-2 lg:grid-cols-4">
               {quickLinks.map((card) => {
                 const Comp = card.external ? "a" : Link;
                 return (
@@ -386,10 +385,11 @@ export default function Home({
                     {...(card.external && NEW_TAB)}
                     className="group flex h-full flex-col rounded-2xl border-[1px] border-solid border-line bg-surface/80 p-6 text-ink backdrop-blur transition hover:-translate-y-0.5 hover:border-violet/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan motion-reduce:hover:translate-y-0"
                   >
-                    <span className="mb-4 inline-flex text-3xl text-cyan">
+                    <span className="mb-6 inline-flex text-3xl text-cyan">
                       {card.icon}
                     </span>
-                    <h2 className="mb-2 font-display text-lg font-semibold text-ink">
+                    {/* mb-2! beats the #hero h2 reset in tailwind.css, as Bootstrap's mb-2 did */}
+                    <h2 className="mb-2! font-display text-lg font-semibold text-ink">
                       {card.title}
                     </h2>
                     <p className="text-sm leading-relaxed text-mute">
@@ -404,7 +404,7 @@ export default function Home({
         <Particles />
 
         {/* Stats */}
-        <section id="counts" className="border-y border-line/60 bg-night px-5">
+        <section id="counts" className="border-y border-line/60 bg-night px-12">
           <div className="mx-auto grid max-w-6xl grid-cols-1 gap-x-4 gap-y-10 py-12 sm:grid-cols-3 md:py-16">
             {stats.map((stat) => (
               <div key={stat.label} className="count-box text-center">
@@ -427,7 +427,7 @@ export default function Home({
         >
           <div className="grid gap-10 lg:grid-cols-2">
             <div>
-              <p className="mb-4 text-ink">
+              <p className="mb-6 text-ink">
                 Our foundational principles are clear-cut:
               </p>
               <ul className="space-y-4">
@@ -436,7 +436,7 @@ export default function Home({
                   "Know it is possible to use substances while reducing harmful practices.",
                   "Conviction that informed education is the cornerstone for harm mitigation.",
                 ].map((principle) => (
-                  <li key={principle} className="flex gap-3 text-mute">
+                  <li key={principle} className="flex gap-4 text-mute">
                     <BxCheckDouble className="mt-0.5 text-xl leading-none text-violet" />
                     <span>{principle}</span>
                   </li>
@@ -452,7 +452,7 @@ export default function Home({
                 promotes discourse from scientific, medical, and philosophical
                 angles on drugs, offering counsel rooted in our shared journeys.
               </p>
-              <p className="rounded-xl border-[1px] border-solid border-amber/40 bg-amber/10 p-4 text-sm leading-relaxed text-ink">
+              <p className="rounded-xl border-[1px] border-solid border-amber/40 bg-amber/10 p-6 text-sm leading-relaxed text-ink">
                 We&apos;re a passionate group of volunteers, not certified
                 professionals. Our suite of services is designed to assist those
                 seeking information, an unbiased ear, testing resources, or just
@@ -559,7 +559,7 @@ export default function Home({
               <h2 className="font-display text-2xl font-semibold tracking-tight text-ink md:text-3xl">
                 Our Combo Chart is a cornerstone of the HR scene.
               </h2>
-              <p className="mt-4 italic text-mute">
+              <p className="mt-6 italic text-mute">
                 We give permissions to print and distribute our chart for
                 non-profit usage. <br />
                 Full details of usage rights are in our FAQ below, but it boils
@@ -571,7 +571,7 @@ export default function Home({
                   "Keep our logo on the chart. We don't ask for money, but we deserve the recognition.",
                   "Do not change the data. We worked hard on this and can't verify adjustments.",
                 ].map((rule) => (
-                  <li key={rule} className="flex gap-3 text-mute">
+                  <li key={rule} className="flex gap-4 text-mute">
                     <BxCheckDouble className="mt-0.5 text-xl leading-none text-violet" />
                     <span>{rule}</span>
                   </li>
@@ -589,7 +589,7 @@ export default function Home({
         </Section>
 
         {/* Friends */}
-        <section id="clients" className="bg-night px-5 py-14">
+        <section id="clients" className="bg-night px-12 py-14">
           <div className="mx-auto max-w-6xl" data-reveal="up">
             <p className="mb-8 text-center text-sm uppercase tracking-widest text-mute">
               TripSit is friends with...
@@ -645,7 +645,7 @@ export default function Home({
                   {...(external && NEW_TAB)}
                   className="group flex h-full flex-col rounded-2xl border-[1px] border-solid border-line bg-surface p-6 transition hover:-translate-y-0.5 hover:border-violet/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan motion-reduce:hover:translate-y-0"
                 >
-                  <span className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-violet/15 text-2xl text-violet transition group-hover:bg-violet group-hover:text-night">
+                  <span className="mb-12 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-violet/15 text-2xl text-violet transition group-hover:bg-violet group-hover:text-night">
                     {tool.icon}
                   </span>
                   <h3 className="mb-2 font-display text-lg font-semibold text-ink">
@@ -1002,7 +1002,7 @@ export default function Home({
                   {...(method.external && NEW_TAB)}
                   className="group flex h-full flex-col rounded-2xl border-[1px] border-solid border-line bg-surface/80 p-6 text-ink transition hover:-translate-y-0.5 hover:border-violet/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan motion-reduce:hover:translate-y-0"
                 >
-                  <span className="mb-4 inline-flex text-3xl text-cyan">
+                  <span className="mb-6 inline-flex text-3xl text-cyan">
                     {method.icon}
                   </span>
                   <h3 className="mb-2 font-display text-lg font-semibold text-ink [overflow-wrap:anywhere]">

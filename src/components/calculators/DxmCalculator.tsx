@@ -24,8 +24,7 @@ const sentenceClass = "m-0 flex flex-wrap items-center gap-x-2 gap-y-3";
 
 // On a phone the table has about 260px, so the columns sit closer, the
 // amounts are smaller and the label reads "1st" (the column says "Plateau").
-// pr-3 would be Bootstrap's !important 1rem, hence the arbitrary value.
-const cellGap = "pr-[0.75rem] md:pr-6";
+const cellGap = "pr-3 md:pr-6";
 const valueClass =
   "text-right text-base font-semibold tabular-nums text-cyan md:text-lg";
 

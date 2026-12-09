@@ -146,7 +146,7 @@ function XpCard({
         </output>{" "}
         XP
       </p>
-      <p className="mb-0 mt-3 text-base leading-relaxed text-mute">
+      <p className="mb-0 mt-4 text-base leading-relaxed text-mute">
         <strong className="text-ink">If you chat:</strong> about{" "}
         <output aria-label={`Messages ${label}`} className="text-ink">
           {wholeNumber.format(amount.messages)}
@@ -216,10 +216,10 @@ export default function LevelCalculator() {
       <div className={`${cardClass} flex flex-col gap-6 text-lg text-ink`}>
         {/* The visible "Start from:" names the group. It used to be a span beside an
             aria-label that said something else ("Work out your XP from"), so a voice command
-            using the words on screen didn't match. Bootstrap's reboot styles every legend
-            (full width, large, floated), and it isn't in a CSS layer, so it beats Tailwind's
-            classes; the inline style keeps this one a small label on the buttons' line. A
-            floated legend lays out as an ordinary flex item. */}
+            using the words on screen didn't match. The base styles (src/styles/base.css) give
+            every legend Bootstrap's old look (full width, large, floated); the inline style
+            keeps this one a small label on the buttons' line. A floated legend lays out as an
+            ordinary flex item. */}
         <fieldset className="flex flex-wrap items-center gap-2">
           <legend
             className="text-mute"
@@ -345,7 +345,7 @@ export default function LevelCalculator() {
         {result.warning && (
           <p
             role="alert"
-            className="m-0 rounded-xl border-[1px] border-solid border-amber/50 bg-amber/10 px-4 py-3 text-base text-ink"
+            className="m-0 rounded-xl border-[1px] border-solid border-amber/50 bg-amber/10 px-6 py-4 text-base text-ink"
           >
             {result.warning}
           </p>

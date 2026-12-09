@@ -25,24 +25,24 @@ export default function TripBotPage() {
       <section className="border-b border-line/60 px-6 py-16 md:py-24">
         <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2 lg:gap-20">
           <div>
-            <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-violet">
+            <p className="mb-6 text-sm font-semibold uppercase tracking-widest text-violet">
               A TripSit project
             </p>
             <h1 className="m-0 font-display text-5xl font-semibold tracking-tight text-ink md:text-7xl">
               TripBot
             </h1>
-            <p className="mb-0 mt-5 font-display text-2xl leading-snug text-ink md:text-3xl">
+            <p className="mb-0 mt-12 font-display text-2xl leading-snug text-ink md:text-3xl">
               A little help, right in Discord.
             </p>
-            <p className="mb-0 mt-5 max-w-xl text-lg leading-relaxed text-mute">
+            <p className="mb-0 mt-12 max-w-xl text-lg leading-relaxed text-mute">
               Look up harm-reduction information, keep personal records, set
               reminders, and take part in the community. TripBot brings
               TripSit&apos;s tools into the conversation.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-5">
+            <div className="mt-8 flex flex-wrap items-center gap-12">
               <a
                 href="https://discord.gg/tripsit"
-                className={`${solidButton} inline-flex bg-cyan px-6 py-3 text-base`}
+                className={`${solidButton} inline-flex bg-cyan px-6 py-4 text-base`}
               >
                 Join TripSit on Discord
               </a>
@@ -61,14 +61,14 @@ export default function TripBotPage() {
             >
               Start with a slash
             </h2>
-            <p className="mb-0 mt-3 text-base leading-relaxed text-mute">
+            <p className="mb-0 mt-4 text-base leading-relaxed text-mute">
               Type <code className="text-ink">/help</code> in Discord to browse
               TripBot&apos;s commands. Availability depends on the server,
               channel, and your permissions.
             </p>
             <dl className="mb-0 mt-6 divide-y divide-line">
               {commands.map(({ command, description }) => (
-                <div key={command} className="py-4 first:pt-0 last:pb-0">
+                <div key={command} className="py-6 first:pt-0 last:pb-0">
                   <dt className="text-base font-semibold text-cyan">
                     <code className="text-cyan">{command}</code>
                   </dt>
@@ -95,7 +95,7 @@ export default function TripBotPage() {
               <h3 className="m-0 font-display text-xl font-semibold text-ink">
                 Find information
               </h3>
-              <p className="mb-0 mt-3 text-base leading-relaxed text-mute">
+              <p className="mb-0 mt-4 text-base leading-relaxed text-mute">
                 Use substance lookups and interaction information as a starting
                 point for research. The bot is a tool for education, not medical
                 advice or a guarantee that a combination is safe.
@@ -105,7 +105,7 @@ export default function TripBotPage() {
               <h3 className="m-0 font-display text-xl font-semibold text-ink">
                 Keep track
               </h3>
-              <p className="mb-0 mt-3 text-base leading-relaxed text-mute">
+              <p className="mb-0 mt-4 text-base leading-relaxed text-mute">
                 Record substances, amounts, routes, and times with{" "}
                 <code className="text-ink">/idose</code>. Use{" "}
                 <code className="text-ink">/remind_me</code> to set a reminder.
@@ -117,7 +117,7 @@ export default function TripBotPage() {
               <h3 className="m-0 font-display text-xl font-semibold text-ink">
                 Connect with people
               </h3>
-              <p className="mb-0 mt-3 text-base leading-relaxed text-mute">
+              <p className="mb-0 mt-4 text-base leading-relaxed text-mute">
                 TripBot supports TripSit&apos;s help sessions, moderation, and
                 community features. If you need to talk, our{" "}
                 <Link href="/webchat" className={linkClass}>
@@ -143,7 +143,7 @@ export default function TripBotPage() {
             >
               Know what you share
             </h2>
-            <p className="mb-0 mt-4 text-base leading-relaxed text-mute">
+            <p className="mb-0 mt-6 text-base leading-relaxed text-mute">
               TripBot reads messages to run its text commands and active
               features. In bridged channels, your messages go to IRC only while
               you have the <strong className="text-ink">IRC Bridge</strong>{" "}
@@ -160,7 +160,7 @@ export default function TripBotPage() {
               Discord messages, previously relayed IRC copies, or hosting logs
               and backups.
             </p>
-            <p className="mb-0 mt-5 text-base">
+            <p className="mb-0 mt-12 text-base">
               <Link href="/tripbot/privacy" className={linkClass}>
                 Storage, retention, and deletion details
               </Link>
@@ -175,12 +175,12 @@ export default function TripBotPage() {
             <h2 className="m-0 font-display text-xl font-semibold text-ink">
               Built by the TripSit community
             </h2>
-            <p className="mb-0 mt-3 text-base leading-relaxed text-mute">
+            <p className="mb-0 mt-4 text-base leading-relaxed text-mute">
               Explore the code, report a bug, or help improve TripBot.
             </p>
             <a
               href="https://github.com/TripSit/TripBot"
-              className={`${linkClass} mt-3 inline-block text-base`}
+              className={`${linkClass} mt-4 inline-block text-base`}
             >
               TripBot on GitHub
             </a>

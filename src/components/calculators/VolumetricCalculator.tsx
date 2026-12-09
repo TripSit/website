@@ -91,7 +91,7 @@ function SentenceCalc({ calc }: Readonly<{ calc: Calc }>) {
 
   return (
     <section className={cardClass}>
-      <h2 className="mb-4 mt-0 font-display text-xl font-semibold text-ink">
+      <h2 className="mb-6 mt-0 font-display text-xl font-semibold text-ink">
         {calc.title}
       </h2>
       <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-3 text-lg leading-relaxed text-ink">
@@ -118,17 +118,17 @@ function SentenceCalc({ calc }: Readonly<{ calc: Calc }>) {
         <span>{p2}</span>
         <output
           aria-label={calc.labels[2]}
-          className="min-w-24 rounded-lg bg-cyan/15 px-3 py-2 text-center font-semibold text-cyan"
+          className="min-w-24 rounded-lg bg-cyan/15 px-4 py-2 text-center font-semibold text-cyan"
         >
           {shown ?? "?"}
         </output>
         <span>{p3}</span>
       </p>
       {/* Says why an amount like "1,000" gives no answer, instead of a bare "?". */}
-      <output className="mt-3 block text-sm text-amber empty:hidden">
+      <output className="mt-4 block text-sm text-amber empty:hidden">
         {hint}
       </output>
-      <div className="mt-6 flex items-center gap-4">
+      <div className="mt-6 flex items-center gap-6">
         <button
           type="button"
           className={`${solidButton} bg-violet px-6 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-40`}

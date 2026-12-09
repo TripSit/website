@@ -1,9 +1,12 @@
 /*
- * Tailwind v4, utilities only — no preflight, so the legacy Bootstrap/template
- * CSS that still styles the other pages keeps working. Imported unlayered and
- * after style.css so utility classes win on specificity and source order.
+ * Tailwind v4. Preflight and the site's base styles (base.css) are in the base layer, so the
+ * legacy template CSS (public/assets/css/style.css, unlayered) still overrides them. The
+ * utilities are unlayered and imported after style.css, so they win on specificity and source
+ * order.
  */
 @import "tailwindcss/theme.css";
+@import "tailwindcss/preflight.css" layer(base);
+@import "./base.css" layer(base);
 @import "tailwindcss/utilities.css";
 
 @theme inline {
@@ -19,6 +22,11 @@
 
   --font-display: var(--font-space-grotesk), "Futura", sans-serif;
   --font-body: var(--font-inter), "Futura", sans-serif;
+
+  /* Bootstrap's spinner speed, kept for the appeal page (src/components/appealUi.ts). It slowed
+   * down rather than stopping for people who ask for less motion. */
+  --animate-spinner: spin 0.75s linear infinite;
+  --animate-spinner-slow: spin 1.5s linear infinite;
 }
 
 /* The header is fixed and 5rem (h-20) tall: keep /#faq, /#contact and the other in-page links from

@@ -3,6 +3,25 @@ import Head from "../components/Head";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import AppealForm from "../components/AppealForm";
+import {
+  alert,
+  alertClose,
+  answerBox,
+  badge,
+  button,
+  buttonSize,
+  card,
+  cardBody,
+  cardHeader,
+  cardTitle,
+  column,
+  container,
+  display,
+  lead,
+  row,
+  spinner,
+  text,
+} from "../components/appealUi";
 import Link from "next/link";
 import { consumeLoginState, getLoginUrl } from "../utils/keycloak";
 import { getValidAccessToken } from "../utils/keycloakSession";
@@ -415,15 +434,13 @@ const AppealPage: React.FC = () => {
   const getStatusBadge = (status = "Unknown") => {
     switch (status) {
       case "ACCEPTED":
-        return <span className="badge bg-success fs-6">Accepted</span>;
+        return <span className={badge("success")}>Accepted</span>;
       case "DENIED":
-        return <span className="badge bg-danger fs-6">Denied</span>;
+        return <span className={badge("danger")}>Denied</span>;
       case "RECEIVED":
-        return (
-          <span className="badge bg-warning text-dark fs-6">Under Review</span>
-        );
+        return <span className={badge("warning")}>Under Review</span>;
       default:
-        return <span className="badge bg-secondary fs-6">{status}</span>;
+        return <span className={badge("secondary")}>{status}</span>;
     }
   };
 
@@ -499,19 +516,19 @@ const AppealPage: React.FC = () => {
               clears the 80px fixed header with marginTop. Without it, swapping the spinner
               for the page moved everything down 80px (a layout shift of 0.19). */}
           <section
-            className="d-flex align-items-center"
+            className="flex items-center"
             style={{ minHeight: "80vh", marginTop: "80px" }}
           >
-            <div className="container">
-              <div className="row justify-content-center">
-                <div className="col-md-6 text-center">
+            <div className={container}>
+              <div className={`${row} justify-center`}>
+                <div className={`${column.half} text-center`}>
                   <output
-                    className="spinner-border text-primary"
+                    className={`${spinner("large")} ${text.primary}`}
                     style={{ width: "3rem", height: "3rem" }}
                   >
-                    <span className="visually-hidden">Loading...</span>
+                    <span className="sr-only">Loading...</span>
                   </output>
-                  <p className="mt-3 text-muted">
+                  <p className={`mt-4 ${text.muted}`}>
                     Loading your appeal status...
                   </p>
                 </div>
@@ -531,7 +548,7 @@ const AppealPage: React.FC = () => {
       <main>
         {!token && (
           <section
-            className="py-5"
+            className="py-12"
             style={{
               minHeight: "80vh",
               display: "flex",
@@ -539,35 +556,35 @@ const AppealPage: React.FC = () => {
               marginTop: "80px",
             }}
           >
-            <div className="container position-relative">
-              <div className="row justify-content-center">
-                <div className="col-xl-7 col-lg-9 text-center">
+            <div className={`${container} relative`}>
+              <div className={`${row} justify-center`}>
+                <div className={`${column.intro} text-center`}>
                   <h1>Ban Appeal</h1>
-                  <div className="card mt-4">
-                    <div className="card-body">
-                      <p className="card-text">
+                  <div className={`${card()} mt-6`}>
+                    <div className={cardBody}>
+                      <p className="last:mb-0">
                         At TripSit, we believe in second chances.
                       </p>
-                      <p className="card-text">
+                      <p className="last:mb-0">
                         If you feel you&apos;ve grown and addressed the issues
                         that resulted in your ban, we&apos;re open to
                         reconsidering.
                       </p>
-                      <p className="card-text">
+                      <p className="last:mb-0">
                         To appeal your ban, you will need a TripSit account
                         linked to the service you want to be unbanned from.
                       </p>
-                      <p className="card-text">
+                      <p className="last:mb-0">
                         For a majority of people: Go ahead and make a new
                         TripSit account below by logging in with your Discord
                         account. If you already have a TripSit account and need
                         to link to Discord, just log in with Discord.
                       </p>
-                      <p className="card-text">
+                      <p className="last:mb-0">
                         Remember to revisit this page to check the status of
                         your appeal in the future.
                       </p>
-                      <p className="card-text">
+                      <p className="last:mb-0">
                         Logging in lets TripBot find your Discord account and
                         check your ban status. See{" "}
                         <Link href="/tripbot/privacy#Website_appeals">
@@ -580,16 +597,16 @@ const AppealPage: React.FC = () => {
                 </div>
               </div>
               {loginFailed && (
-                <div className="row justify-content-center mt-4">
-                  <div className="col-xl-7 col-lg-9">
-                    <div className="alert alert-danger mb-0" role="alert">
+                <div className={`${row} mt-6 justify-center`}>
+                  <div className={column.intro}>
+                    <div className={alert("danger", "mb-0")} role="alert">
                       <BiExclamationTriangleFill className="me-2" /> We
                       couldn&apos;t log you in. Please try logging in again.
                     </div>
                   </div>
                 </div>
               )}
-              <div className="text-center mt-4">
+              <div className="mt-6 text-center">
                 <button
                   type="button"
                   onClick={() => void startLogin()}
@@ -613,21 +630,21 @@ const AppealPage: React.FC = () => {
         )}
 
         {token && banCheckFailed && (
-          <section className="py-5" style={{ marginTop: "80px" }}>
-            <div className="container">
-              <div className="row justify-content-center">
-                <div className="col-lg-8 text-center">
+          <section className="py-12" style={{ marginTop: "80px" }}>
+            <div className={container}>
+              <div className={`${row} justify-center`}>
+                <div className={`${column.main} text-center`}>
                   <h1>Ban Appeal</h1>
-                  <div className="alert alert-danger mt-4" role="alert">
+                  <div className={alert("danger", "mt-6 mb-4")} role="alert">
                     <BiExclamationTriangleFill className="me-2" />{" "}
                     {`We couldn't check your ${appealHistoryFailed ? "appeal history" : "ban status"}. This is usually`}
                     temporary, so please try again. If it keeps failing, log in
                     again.
                   </div>
-                  <div className="d-flex justify-content-center gap-3">
+                  <div className="flex justify-center gap-4">
                     <button
                       type="button"
-                      className="btn btn-primary"
+                      className={button("primary")}
                       onClick={() => void checkBan()}
                     >
                       Try again
@@ -635,13 +652,13 @@ const AppealPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void startLogin()}
-                      className="btn btn-outline-light"
+                      className={button("outline-light")}
                     >
                       Log in again
                     </button>
                   </div>
                   {loginFailed && (
-                    <p className="text-danger mt-3" role="alert">
+                    <p className={`mt-4 ${text.danger}`} role="alert">
                       We couldn&apos;t start login. Please try again.
                     </p>
                   )}
@@ -652,13 +669,13 @@ const AppealPage: React.FC = () => {
         )}
 
         {token && banStatus === "can_appeal" && (
-          <section className="py-5" style={{ marginTop: "80px" }}>
-            <div className="container">
-              <div className="row justify-content-center">
-                <div className="col-lg-8">
-                  <div className="text-center mb-5">
-                    <h1 className="display-6">Submit Ban Appeal</h1>
-                    <p className="lead text-muted">
+          <section className="py-12" style={{ marginTop: "80px" }}>
+            <div className={container}>
+              <div className={`${row} justify-center`}>
+                <div className={column.main}>
+                  <div className="mb-12 text-center">
+                    <h1 className={display}>Submit Ban Appeal</h1>
+                    <p className={`${lead} ${text.muted}`}>
                       Please answer all questions honestly and thoroughly. This
                       information helps our moderators understand your
                       situation.
@@ -675,36 +692,36 @@ const AppealPage: React.FC = () => {
         )}
 
         {token && banStatus === "can_reappeal" && (
-          <section className="py-5" style={{ marginTop: "80px" }}>
-            <div className="container">
-              <div className="row justify-content-center">
-                <div className="col-lg-8">
-                  <div className="text-center mb-5">
-                    <h1 className="display-6">Submit New Ban Appeal</h1>
-                    <p className="lead text-muted">
+          <section className="py-12" style={{ marginTop: "80px" }}>
+            <div className={container}>
+              <div className={`${row} justify-center`}>
+                <div className={column.main}>
+                  <div className="mb-12 text-center">
+                    <h1 className={display}>Submit New Ban Appeal</h1>
+                    <p className={`${lead} ${text.muted}`}>
                       You can submit a new appeal since enough time has passed
                       since your previous submission.
                     </p>
                   </div>
 
                   {/* Show previous appeal information */}
-                  <div className="card mb-4 border-warning">
-                    <div className="card-header bg-warning bg-opacity-10">
-                      <h5 className="card-title mb-0">
+                  <div className={`${card({ border: "warning" })} mb-6`}>
+                    <div className={cardHeader("warning")}>
+                      <h5 className="mb-0 text-inherit">
                         <BiClockHistory className="me-2" />
                         Previous Appeal
                       </h5>
                     </div>
-                    <div className="card-body">
-                      <div className="row">
-                        <div className="col-md-4">
+                    <div className={cardBody}>
+                      <div className={row}>
+                        <div className={column.third}>
                           <strong>Status:</strong>{" "}
                           {getStatusBadge(latestAppeal?.status)}
                         </div>
-                        <div className="col-md-4">
+                        <div className={column.third}>
                           <strong>Submitted:</strong>
                           <br />
-                          <small className="text-muted">
+                          <small className={text.muted}>
                             {latestAppeal?.created_at
                               ? new Date(
                                   latestAppeal.created_at,
@@ -713,10 +730,10 @@ const AppealPage: React.FC = () => {
                           </small>
                         </div>
                         {latestAppeal?.decided_at && (
-                          <div className="col-md-4">
+                          <div className={column.third}>
                             <strong>Decided:</strong>
                             <br />
-                            <small className="text-muted">
+                            <small className={text.muted}>
                               {new Date(
                                 latestAppeal.decided_at,
                               ).toLocaleString()}
@@ -725,8 +742,8 @@ const AppealPage: React.FC = () => {
                         )}
                       </div>
                       {latestAppeal?.response_message && (
-                        <div className="mt-3">
-                          <div className="alert alert-danger" role="alert">
+                        <div className="mt-4">
+                          <div className={alert("danger")} role="alert">
                             <strong>Moderator Response:</strong>
                             <br />
                             <span style={{ whiteSpace: "pre-wrap" }}>
@@ -749,26 +766,26 @@ const AppealPage: React.FC = () => {
         )}
 
         {token && banStatus === "appeal_later" && latestAppeal && (
-          <section className="py-5" style={{ marginTop: "80px" }}>
-            <div className="container">
-              <div className="row justify-content-center">
-                <div className="col-lg-8">
-                  <div className="text-center mb-5">
-                    <h1 className="display-6">Appeal Again Later</h1>
+          <section className="py-12" style={{ marginTop: "80px" }}>
+            <div className={container}>
+              <div className={`${row} justify-center`}>
+                <div className={column.main}>
+                  <div className="mb-12 text-center">
+                    <h1 className={display}>Appeal Again Later</h1>
                   </div>
-                  <div className="card">
-                    <div className="card-body">
+                  <div className={card()}>
+                    <div className={cardBody}>
                       <p className="mb-2">
                         <strong>Your last appeal:</strong>{" "}
                         {getStatusBadge(latestAppeal.status)}
                       </p>
-                      <p className="text-muted mb-0">
+                      <p className={`mb-0 ${text.muted}`}>
                         <small>
                           <strong>Submitted:</strong>{" "}
                           {new Date(latestAppeal.created_at).toLocaleString()}
                         </small>
                       </p>
-                      <div className="alert alert-info mt-3 mb-0" role="alert">
+                      <div className={alert("info", "mt-4 mb-0")} role="alert">
                         <BiClock className="me-2" />
                         You&apos;ve been banned again since your last appeal was
                         accepted. Appeals must be 3 months apart, so you can
@@ -784,26 +801,26 @@ const AppealPage: React.FC = () => {
         )}
 
         {token && banStatus === "has_appeal" && (
-          <section className="py-5" style={{ marginTop: "80px" }}>
-            <div className="container">
-              <div className="row justify-content-center">
-                <div className="col-lg-8">
-                  <div className="text-center mb-5">
-                    <h1 className="display-6">Your Appeal Status</h1>
+          <section className="py-12" style={{ marginTop: "80px" }}>
+            <div className={container}>
+              <div className={`${row} justify-center`}>
+                <div className={column.main}>
+                  <div className="mb-12 text-center">
+                    <h1 className={display}>Your Appeal Status</h1>
                   </div>
 
-                  <div className="card">
-                    <div className="card-body">
-                      <div className="row align-items-center">
-                        <div className="col-md-8">
-                          <h5 className="card-title mb-3">
+                  <div className={card()}>
+                    <div className={cardBody}>
+                      <div className={`${row} items-center`}>
+                        <div className={column.twoThirds}>
+                          <h5 className="mb-4 text-inherit">
                             Current Appeal Status
                           </h5>
                           <p className="mb-2">
                             <strong>Status:</strong>{" "}
                             {getStatusBadge(latestAppeal?.status ?? "RECEIVED")}
                           </p>
-                          <p className="text-muted mb-1">
+                          <p className={`mb-1 ${text.muted}`}>
                             <small>
                               <strong>Submitted:</strong>{" "}
                               {latestAppeal?.created_at
@@ -815,7 +832,7 @@ const AppealPage: React.FC = () => {
                           </p>
 
                           {latestAppeal?.status === "RECEIVED" && (
-                            <p className="text-muted mb-1">
+                            <p className={`mb-1 ${text.muted}`}>
                               <small>
                                 <strong>Reminder available:</strong>{" "}
                                 {reminderAvailableAt(
@@ -826,7 +843,7 @@ const AppealPage: React.FC = () => {
                           )}
 
                           {latestAppeal?.reminded_at && (
-                            <p className="text-muted mb-0">
+                            <p className={`mb-0 ${text.muted}`}>
                               <small>
                                 <strong>Last reminder:</strong>{" "}
                                 {new Date(
@@ -836,18 +853,22 @@ const AppealPage: React.FC = () => {
                             </p>
                           )}
                         </div>
-                        <div className="col-md-4 text-md-end">
+                        <div className={`${column.third} md:text-right`}>
                           {latestAppeal?.status === "RECEIVED" &&
                             (() => {
                               const canRemind = canShowReminder(latestAppeal);
-                              const buttonClass = `btn ${canRemind ? "btn-outline-primary" : "btn-outline-secondary"}`;
+                              const buttonClass = button(
+                                canRemind
+                                  ? "outline-primary"
+                                  : "outline-secondary",
+                              );
 
                               let buttonContent;
                               if (reminding) {
                                 buttonContent = (
                                   <>
                                     <span
-                                      className="spinner-border spinner-border-sm me-2"
+                                      className={`me-2 ${spinner("small")}`}
                                       aria-hidden="true"
                                     ></span>
                                     {"Sending..."}
@@ -889,10 +910,10 @@ const AppealPage: React.FC = () => {
                           latestAppeal.future,
                           latestAppeal.extra,
                         ].some(Boolean) && (
-                          <div className="mt-4">
-                            <div className="d-grid">
+                          <div className="mt-6">
+                            <div className="grid">
                               <button
-                                className="btn btn-outline-info"
+                                className={button("outline-info")}
                                 type="button"
                                 aria-expanded={showAppealContent}
                                 aria-controls="appealContent"
@@ -905,42 +926,44 @@ const AppealPage: React.FC = () => {
                               </button>
                             </div>
                             <div
-                              className="mt-3"
+                              className="mt-4"
                               id="appealContent"
                               hidden={!showAppealContent}
                             >
-                              <div className="card card-body bg-light">
-                                <h6 className="mb-3">Your Submitted Appeal</h6>
+                              <div
+                                className={`${card({ light: true })} ${cardBody}`}
+                              >
+                                <h6 className="mb-4">Your Submitted Appeal</h6>
 
                                 {latestAppeal.reason && (
-                                  <div className="mb-3">
+                                  <div className="mb-4">
                                     <strong>
                                       Do you know why you were banned?
                                     </strong>
-                                    <div className="bg-white p-2 rounded mt-1 border">
+                                    <div className={answerBox}>
                                       {latestAppeal.reason}
                                     </div>
                                   </div>
                                 )}
 
                                 {latestAppeal.solution && (
-                                  <div className="mb-3">
+                                  <div className="mb-4">
                                     <strong>
                                       Have you taken any steps to make amends?
                                     </strong>
-                                    <div className="bg-white p-2 rounded mt-1 border">
+                                    <div className={answerBox}>
                                       {latestAppeal.solution}
                                     </div>
                                   </div>
                                 )}
 
                                 {latestAppeal.future && (
-                                  <div className="mb-3">
+                                  <div className="mb-4">
                                     <strong>
                                       What will you do to avoid repeating the
                                       behavior?
                                     </strong>
-                                    <div className="bg-white p-2 rounded mt-1 border">
+                                    <div className={answerBox}>
                                       {latestAppeal.future}
                                     </div>
                                   </div>
@@ -951,7 +974,7 @@ const AppealPage: React.FC = () => {
                                     <strong>
                                       Anything else you&apos;d like to add?
                                     </strong>
-                                    <div className="bg-white p-2 rounded mt-1 border">
+                                    <div className={answerBox}>
                                       {latestAppeal.extra}
                                     </div>
                                   </div>
@@ -964,7 +987,10 @@ const AppealPage: React.FC = () => {
                       {latestAppeal?.status === "RECEIVED" &&
                         !canShowReminder(latestAppeal) &&
                         !latestAppeal?.reminded_at && (
-                          <div className="alert alert-info mt-3" role="alert">
+                          <div
+                            className={alert("info", "mt-4 mb-4")}
+                            role="alert"
+                          >
                             <BiInfoCircle className="me-2" />
                             You can send a reminder 48 hours after submitting
                             your appeal.
@@ -975,7 +1001,12 @@ const AppealPage: React.FC = () => {
                           says "Your reminder was not sent." */}
                       {remindMessage && (
                         <div
-                          className={`alert ${remindMessage.kind === "success" ? "alert-success" : "alert-danger"} mt-3`}
+                          className={alert(
+                            remindMessage.kind === "success"
+                              ? "success"
+                              : "danger",
+                            "mt-4 mb-4",
+                          )}
                           role="alert"
                         >
                           {remindMessage.text}
@@ -985,16 +1016,16 @@ const AppealPage: React.FC = () => {
                   </div>
 
                   {latestAppeal?.status === "DENIED" && (
-                    <div className="card border-danger mt-4">
-                      <div className="card-header bg-danger bg-opacity-10 border-danger">
-                        <h5 className="card-title text-danger mb-0">
+                    <div className={`${card({ border: "danger" })} mt-6`}>
+                      <div className={cardHeader("danger")}>
+                        <h5 className={`mb-0 ${text.danger}`}>
                           <BiXCircleFill className="me-2" />
                           Appeal Denied
                         </h5>
                       </div>
-                      <div className="card-body">
+                      <div className={cardBody}>
                         {latestAppeal?.response_message && (
-                          <p className="mb-3">
+                          <p className="mb-4">
                             <strong>Moderator Response:</strong>
                             <br />
                             <span style={{ whiteSpace: "pre-wrap" }}>
@@ -1002,7 +1033,7 @@ const AppealPage: React.FC = () => {
                             </span>
                           </p>
                         )}
-                        <small className="text-muted">
+                        <small className={text.muted}>
                           <em>
                             You can submit a new appeal from{" "}
                             {nextAppealAt(latestAppeal).toLocaleString()}.
@@ -1018,40 +1049,40 @@ const AppealPage: React.FC = () => {
         )}
 
         {token && banStatus === "not_banned" && (
-          <section className="py-5" style={{ marginTop: "80px" }}>
-            <div className="container">
-              <div className="row justify-content-center">
-                <div className="col-lg-8">
+          <section className="py-12" style={{ marginTop: "80px" }}>
+            <div className={container}>
+              <div className={`${row} justify-center`}>
+                <div className={column.main}>
                   {latestAppeal ? (
                     <>
-                      <div className="text-center mb-5">
-                        <h1 className="display-6">Appeal History</h1>
-                        <p className="lead text-success">
+                      <div className="mb-12 text-center">
+                        <h1 className={display}>Appeal History</h1>
+                        <p className={`${lead} ${text.success}`}>
                           <BiCheckCircle className="me-2" />
                           You are not currently banned from the server.
                         </p>
                       </div>
 
-                      <div className="card">
-                        <div className="card-header">
-                          <h5 className="card-title mb-0">
+                      <div className={card()}>
+                        <div className={cardHeader()}>
+                          <h5 className="mb-0 text-inherit">
                             Your Latest Appeal
                           </h5>
                         </div>
-                        <div className="card-body">
-                          <p className="mb-3">
+                        <div className={cardBody}>
+                          <p className="mb-4">
                             <strong>Status:</strong>{" "}
                             {getStatusBadge(latestAppeal.status)}
                           </p>
 
                           {latestAppeal.status === "ACCEPTED" && (
-                            <div className="alert alert-success" role="alert">
-                              <h6 className="alert-heading">
+                            <div className={alert("success")} role="alert">
+                              <h6>
                                 <BiCheckCircleFill className="me-2" />
                                 {"Appeal Accepted!"}
                               </h6>
                               {latestAppeal.response_message && (
-                                <p className="mb-3">
+                                <p className="mb-4">
                                   <strong>Moderator Response:</strong>{" "}
                                   <span style={{ whiteSpace: "pre-wrap" }}>
                                     {latestAppeal.response_message}
@@ -1062,7 +1093,7 @@ const AppealPage: React.FC = () => {
                                 href="https://discord.gg/TripSit"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="btn btn-success btn-sm"
+                                className={button("success", buttonSize.small)}
                               >
                                 <BiDiscord className="me-2" />
                                 Join Discord
@@ -1071,8 +1102,8 @@ const AppealPage: React.FC = () => {
                           )}
 
                           {latestAppeal.status === "DENIED" && (
-                            <div className="alert alert-warning" role="alert">
-                              <h6 className="alert-heading">
+                            <div className={alert("warning")} role="alert">
+                              <h6>
                                 <BiExclamationTriangleFill className="me-2" />
                                 {"Appeal was Denied"}
                               </h6>
@@ -1084,7 +1115,7 @@ const AppealPage: React.FC = () => {
                                   </span>
                                 </p>
                               )}
-                              <small className="text-muted">
+                              <small className={text.muted}>
                                 <em>
                                   Note: Your ban may have been lifted separately
                                   from the appeal process.
@@ -1094,8 +1125,8 @@ const AppealPage: React.FC = () => {
                           )}
 
                           {latestAppeal.status === "RECEIVED" && (
-                            <div className="alert alert-info" role="alert">
-                              <h6 className="alert-heading">
+                            <div className={alert("info")} role="alert">
+                              <h6>
                                 <BiClock className="me-2" />
                                 Appeal Still Pending
                               </h6>
@@ -1110,17 +1141,19 @@ const AppealPage: React.FC = () => {
                     </>
                   ) : (
                     <>
-                      <div className="text-center mb-5">
-                        <h1 className="display-6">Not Banned</h1>
+                      <div className="mb-12 text-center">
+                        <h1 className={display}>Not Banned</h1>
                       </div>
 
-                      <div className="card">
-                        <div className="card-body text-center">
-                          <div className="mb-4">
-                            <BiCheckCircleFill className="text-success text-[3rem]" />
+                      <div className={card()}>
+                        <div className={`${cardBody} text-center`}>
+                          <div className="mb-6">
+                            <BiCheckCircleFill
+                              className={`text-[3rem] ${text.success}`}
+                            />
                           </div>
-                          <h5 className="card-title">You&apos;re all good!</h5>
-                          <p className="card-text text-muted">
+                          <h5 className={cardTitle}>You&apos;re all good!</h5>
+                          <p className={`last:mb-0 ${text.muted}`}>
                             You are not currently banned from the server.
                             There&apos;s nothing to appeal!
                           </p>
@@ -1135,11 +1168,11 @@ const AppealPage: React.FC = () => {
         )}
 
         {message && (
-          <div className="container mt-4">
-            <div className="row justify-content-center">
-              <div className="col-lg-8">
+          <div className={`${container} mt-6`}>
+            <div className={`${row} justify-center`}>
+              <div className={column.main}>
                 <div
-                  className={`alert ${message.kind === "success" ? "alert-success" : "alert-danger"} alert-dismissible fade show`}
+                  className={`${alert(message.kind === "success" ? "success" : "danger")} pr-12`}
                   role="alert"
                 >
                   {message.kind === "success" ? (
@@ -1150,10 +1183,20 @@ const AppealPage: React.FC = () => {
                   {message.text}
                   <button
                     type="button"
-                    className="btn-close"
+                    className={alertClose}
                     aria-label="Close"
                     onClick={() => setMessage(null)}
-                  ></button>
+                  >
+                    {/* Bootstrap's close glyph, which the button used to draw as a background */}
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="block h-[1em] w-[1em]"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path d="M.293.293a1 1 0 0 1 1.414 0L8 6.586 14.293.293a1 1 0 1 1 1.414 1.414L9.414 8l6.293 6.293a1 1 0 0 1-1.414 1.414L8 9.414l-6.293 6.293a1 1 0 0 1-1.414-1.414L6.586 8 .293 1.707a1 1 0 0 1 0-1.414z" />
+                    </svg>
+                  </button>
                 </div>
               </div>
             </div>

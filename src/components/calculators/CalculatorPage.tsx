@@ -46,18 +46,15 @@ export default function CalculatorPage({
   );
 }
 
-// Global Bootstrap and the legacy style.css also style these pages. Bootstrap's
-// spacing utilities share Tailwind's names but are !important, and its *-5 is
-// 3rem (Tailwind: 1.25rem); *-3 and *-4 are slightly bigger too. style.css pads
-// every <section> by 80px unless a padding class overrides it. So use steps
-// Bootstrap lacks (6+) where size matters, and <div> for inner blocks.
+// The legacy style.css also styles these pages: it pads every <section> by 80px
+// unless a padding class overrides it, so inner blocks are <div>s.
 
 // Text inputs and read-only results share one look across the calculators.
 export const fieldClass =
-  "w-24 rounded-lg border-[1px] border-solid border-line bg-night px-3 py-2 text-center text-ink focus-visible:border-cyan focus-visible:outline-none";
+  "w-24 rounded-lg border-[1px] border-solid border-line bg-night px-4 py-2 text-center text-ink focus-visible:border-cyan focus-visible:outline-none";
 
 export const selectClass =
-  "max-w-full rounded-lg border-[1px] border-solid border-line bg-night px-3 py-2 text-ink focus-visible:border-cyan focus-visible:outline-none";
+  "max-w-full rounded-lg border-[1px] border-solid border-line bg-night px-4 py-2 text-ink focus-visible:border-cyan focus-visible:outline-none";
 
 export const cardClass =
   "rounded-2xl border-[1px] border-solid border-line bg-surface/60 p-6";

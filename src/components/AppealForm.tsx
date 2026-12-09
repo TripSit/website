@@ -1,5 +1,16 @@
 import React, { useState } from "react";
 import Link from "next/link";
+import {
+  button,
+  buttonSize,
+  card,
+  cardBody,
+  formControl,
+  formLabel,
+  formText,
+  spinner,
+  text,
+} from "./appealUi";
 
 interface AppealFormProps {
   onSubmit: (data: {
@@ -53,19 +64,19 @@ const AppealForm: React.FC<AppealFormProps> = ({
   const isNearLimit = totalChars > charLimit * 0.8;
 
   const getCharCountClass = () => {
-    if (totalChars > charLimit) return "text-danger";
-    if (isNearLimit) return "text-warning";
-    return "text-muted";
+    if (totalChars > charLimit) return text.danger;
+    if (isNearLimit) return text.warning;
+    return text.muted;
   };
 
   return (
-    <div className="card">
-      <div className="card-body">
+    <div className={card()}>
+      <div className={cardBody}>
         <form onSubmit={handleSubmit}>
-          <div className="mb-4">
-            <label htmlFor="reason" className="form-label">
+          <div className="mb-6">
+            <label htmlFor="reason" className={formLabel}>
               <strong>Do you know why you were banned?</strong>
-              <span className="text-danger ms-1">*</span>
+              <span className={`ms-1 ${text.danger}`}>*</span>
             </label>
             <textarea
               id="reason"
@@ -73,16 +84,16 @@ const AppealForm: React.FC<AppealFormProps> = ({
               value={formData.reason}
               onChange={handleChange}
               required
-              className="form-control"
+              className={formControl}
               rows={4}
               placeholder="Please explain what you believe led to your ban..."
             />
           </div>
 
-          <div className="mb-4">
-            <label htmlFor="solution" className="form-label">
+          <div className="mb-6">
+            <label htmlFor="solution" className={formLabel}>
               <strong>Have you taken any steps to make amends?</strong>
-              <span className="text-danger ms-1">*</span>
+              <span className={`ms-1 ${text.danger}`}>*</span>
             </label>
             <textarea
               id="solution"
@@ -90,16 +101,16 @@ const AppealForm: React.FC<AppealFormProps> = ({
               value={formData.solution}
               onChange={handleChange}
               required
-              className="form-control"
+              className={formControl}
               rows={4}
               placeholder="Describe any actions you've taken to address the situation..."
             />
           </div>
 
-          <div className="mb-4">
-            <label htmlFor="future" className="form-label">
+          <div className="mb-6">
+            <label htmlFor="future" className={formLabel}>
               <strong>What will you do to avoid repeating the behavior?</strong>
-              <span className="text-danger ms-1">*</span>
+              <span className={`ms-1 ${text.danger}`}>*</span>
             </label>
             <textarea
               id="future"
@@ -107,30 +118,30 @@ const AppealForm: React.FC<AppealFormProps> = ({
               value={formData.future}
               onChange={handleChange}
               required
-              className="form-control"
+              className={formControl}
               rows={4}
               placeholder="Explain how you plan to prevent similar issues in the future..."
             />
           </div>
 
-          <div className="mb-4">
-            <label htmlFor="extra" className="form-label">
+          <div className="mb-6">
+            <label htmlFor="extra" className={formLabel}>
               <strong>Anything else you&apos;d like to add?</strong>
-              <small className="text-muted ms-2">(Optional)</small>
+              <small className={`ms-2 ${text.muted}`}>(Optional)</small>
             </label>
             <textarea
               id="extra"
               name="extra"
               value={formData.extra}
               onChange={handleChange}
-              className="form-control"
+              className={formControl}
               rows={3}
               placeholder="Any additional information or context you'd like to provide..."
             />
           </div>
 
-          <div className="mb-3">
-            <small className={`form-text ${getCharCountClass()}`}>
+          <div className="mb-4">
+            <small className={formText(getCharCountClass())}>
               Character count: {totalChars}/{charLimit}
               {totalChars > charLimit &&
                 " (Response too long - please shorten)"}
@@ -140,7 +151,7 @@ const AppealForm: React.FC<AppealFormProps> = ({
             </small>
           </div>
 
-          <p className="form-text mb-3">
+          <p className={`mb-4 ${formText()}`}>
             TripBot stores your answers with your account and shares them with
             TripSit moderators to review your appeal. See{" "}
             <Link href="/tripbot/privacy#Website_appeals">
@@ -153,12 +164,12 @@ const AppealForm: React.FC<AppealFormProps> = ({
             <button
               type="submit"
               disabled={submitting || totalChars > charLimit}
-              className={`btn btn-primary btn-lg px-4 ${submitting ? "disabled" : ""}`}
+              className={button("primary", buttonSize.largeWide)}
             >
               {submitting ? (
                 <>
                   <span
-                    className="spinner-border spinner-border-sm me-2"
+                    className={`me-2 ${spinner("small")}`}
                     aria-hidden="true"
                   ></span>
                   {"Submitting..."}

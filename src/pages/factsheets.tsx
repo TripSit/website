@@ -35,15 +35,18 @@ export default function Home({ directory = [] }: Readonly<Props>) {
         {/* Outside #factsheets: that section is exactly one screen tall (style.css sets
             height: 100vh for the table) and every section has overflow: hidden, so inside
             it this list was cut off where no visitor could scroll to it. */}
-        <nav aria-label="Factsheet directory" className="container py-4">
+        <nav
+          aria-label="Factsheet directory"
+          className="container mx-auto px-3 py-6 max-sm:min-[576px]:max-w-[540px]"
+        >
           <h1>Drug Factsheets</h1>
           <p>
             Browse individual factsheets for substance information, effects and
             interactions.
           </p>
-          <ul className="row list-unstyled">
+          <ul className="-mx-3 grid list-none grid-cols-2 p-0 min-[768px]:grid-cols-3 min-[992px]:grid-cols-4">
             {directory.map(({ name, pretty_name }) => (
-              <li key={name} className="col-6 col-md-4 col-lg-3">
+              <li key={name} className="px-3">
                 {/* No viewport prefetch: this list links every drug, and prefetching
                     each one in view sent hundreds of requests a second. */}
                 <Link

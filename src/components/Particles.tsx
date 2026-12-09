@@ -166,9 +166,9 @@ export default function Particles() {
             const effectProps = particleEffects.find((e) => e.type === key);
             if (effectProps) changeEffect(effectProps);
           }}
-          className="appearance-none [font:inherit] inline-flex cursor-pointer items-center gap-2 rounded-full border-[1px] border-solid border-line bg-surface/80 px-4 py-2 text-sm text-mute shadow-lg shadow-night/60 backdrop-blur transition hover:border-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
+          className="appearance-none [font:inherit] inline-flex cursor-pointer items-center gap-2 rounded-full border-[1px] border-solid border-line bg-surface/80 px-6 py-2 text-sm text-mute shadow-[0_1rem_3rem_rgba(0,0,0,0.175)] shadow-night/60 backdrop-blur transition hover:border-cyan hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan"
           menuClassName="absolute bottom-full right-0 z-20 mb-2 flex w-48 flex-col rounded-2xl border-[1px] border-solid border-line bg-surface p-1 shadow-2xl shadow-night/60"
-          itemClassName="appearance-none [background:none] [border:none] [font:inherit] flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-ink transition hover:bg-violet/15 hover:text-cyan focus-visible:bg-violet/15 focus-visible:text-cyan focus-visible:outline-none aria-checked:text-cyan"
+          itemClassName="appearance-none [background:none] [border:none] [font:inherit] flex w-full cursor-pointer items-center justify-between rounded-lg px-4 py-2 text-left text-sm text-ink transition hover:bg-violet/15 hover:text-cyan focus-visible:bg-violet/15 focus-visible:text-cyan focus-visible:outline-none aria-checked:text-cyan"
         />
       </div>
     </div>

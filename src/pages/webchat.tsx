@@ -15,7 +15,7 @@ export default function Home() {
       />
       <main id="main">
         <h1 className="sr-only">TripSit live chat</h1>
-        <section id="webchat" className="d-flex align-items-center">
+        <section id="webchat" className="flex items-center">
           <Webchat />
         </section>
       </main>

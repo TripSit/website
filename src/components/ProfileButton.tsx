@@ -184,7 +184,7 @@ const ProfileButton: React.FC = () => {
 
       {loginFailed && (
         <p
-          className="absolute right-0 mt-2 w-56 rounded-lg bg-surface p-3 text-sm text-ink"
+          className="absolute right-0 mt-2 w-56 rounded-lg bg-surface p-4 text-sm text-ink"
           role="alert"
         >
           Login is unavailable. Please try again.
@@ -197,7 +197,7 @@ const ProfileButton: React.FC = () => {
           style={{ border: "1px solid var(--color-line)" }}
         >
           <button
-            className="flex w-full cursor-pointer appearance-none items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-ink transition hover:bg-violet/15 hover:text-cyan"
+            className="flex w-full cursor-pointer appearance-none items-center gap-2 rounded-lg px-4 py-2 text-left text-sm text-ink transition hover:bg-violet/15 hover:text-cyan"
             onClick={handleLogout}
             style={{ border: "none", background: "none" }}
           >

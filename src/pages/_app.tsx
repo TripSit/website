@@ -1,11 +1,10 @@
 import { AppProps } from "next/app";
 import React, { useEffect, useState } from "react";
-// Bootstrap's theme (Bootswatch Cyborg) and MUI both use Roboto. The theme used to @import it
-// from Google Fonts, which sent every visitor's address to Google on every page. It's served
-// from this site now, in the two weights the theme loaded.
+// The base font (src/styles/base.css, from the Bootswatch Cyborg theme the site used to load)
+// and MUI both use Roboto. It used to be @imported from Google Fonts, which sent every
+// visitor's address to Google on every page. It's served from this site now, in two weights.
 import "@fontsource/roboto/400.css";
 import "@fontsource/roboto/700.css";
-import "../../public/assets/vendor/bootstrap/css/bootstrap.min.css";
 // Main CSS file
 import "../../public/assets/css/style.css";
 // Tailwind utilities (after style.css so utilities win the cascade)

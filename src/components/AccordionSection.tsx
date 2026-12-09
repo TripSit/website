@@ -19,7 +19,7 @@ import {
 // here would put two conflicting gap utilities on one element.
 const slotDefaults = {
   trigger:
-    "flex py-4 w-full h-full outline-solid outline-transparent items-center",
+    "flex py-6 w-full h-full outline-solid outline-transparent items-center",
   startContent: "shrink-0",
   titleWrapper: "flex-1 flex flex-col text-start",
   content: "py-2",

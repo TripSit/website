@@ -85,7 +85,7 @@ const credits = [
 
 export default function Footer() {
   return (
-    <footer className="border-t border-line/60 bg-night px-5 text-ink">
+    <footer className="border-t border-line/60 bg-night px-12 text-ink">
       <div className="mx-auto grid max-w-6xl gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Link href="/" className="inline-block">
@@ -97,7 +97,7 @@ export default function Footer() {
               sizes="113px"
             />
           </Link>
-          <p className="mt-4 max-w-xs text-sm leading-relaxed text-mute">
+          <p className="mt-6 max-w-xs text-sm leading-relaxed text-mute">
             Harm Reduction Through Education. A volunteer-run community since
             2011.
           </p>
@@ -105,7 +105,7 @@ export default function Footer() {
 
         {columns.map((column) => (
           <div key={column.title}>
-            <p className="mb-4 text-xs font-semibold uppercase tracking-widest text-mute">
+            <p className="mb-6 text-xs font-semibold uppercase tracking-widest text-mute">
               {column.title}
             </p>
             <ul className="list-none space-y-2.5 pl-0">

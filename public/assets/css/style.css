@@ -2349,6 +2349,9 @@ section {
   padding-bottom: 0 !important;
   width: 100%;
   text-align: center;
+  /* The browser's button colour, which the indicator arrow used before Tailwind's reset made
+   * buttons inherit the page's (#285). */
+  color: #000;
 }
 
 #factsheets section,

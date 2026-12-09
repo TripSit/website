@@ -158,7 +158,7 @@ export default function BenzoConverter({
 
   return (
     <>
-      <div className={`${cardClass} flex flex-col gap-4 text-lg text-ink`}>
+      <div className={`${cardClass} flex flex-col gap-6 text-lg text-ink`}>
         <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-3">
           <span>I have</span>
           <input
@@ -187,7 +187,7 @@ export default function BenzoConverter({
             onChange={setToValue}
           />
         </p>
-        <p className="m-0 rounded-xl bg-cyan/15 px-4 py-3 font-semibold text-cyan">
+        <p className="m-0 rounded-xl bg-cyan/15 px-6 py-4 font-semibold text-cyan">
           <output aria-label="Converted dose">
             {result === undefined
               ? (ambiguousAmountHint(dose) ?? "Enter a dose to convert.")

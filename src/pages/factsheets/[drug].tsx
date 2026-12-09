@@ -90,7 +90,7 @@ export default function DrugInfo({ drugData }: Readonly<Props>) {
           >
             ← All factsheets
           </Link>
-          <h1 className="mb-0 mt-3 font-display text-4xl font-semibold tracking-tight text-ink md:text-5xl">
+          <h1 className="mb-0 mt-4 font-display text-4xl font-semibold tracking-tight text-ink md:text-5xl">
             {drugData.pretty_name}
           </h1>
           {aliases.length > 0 && (

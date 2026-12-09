@@ -17,7 +17,7 @@ export default function NotFoundPage() {
       noindex
       description="The page you were looking for doesn't exist or has moved."
     >
-      <section className="px-5 py-16 md:py-24">
+      <section className="px-12 py-16 md:py-24">
         <div className="mx-auto max-w-3xl text-mute">
           <p className="mb-0 text-xs font-semibold uppercase tracking-widest text-violet">
             404
@@ -29,16 +29,16 @@ export default function NotFoundPage() {
             We couldn&apos;t find that page. It may have moved, or the link may
             be out of date.
           </p>
-          <div className="mt-4 [&_a]:text-cyan [&_a]:underline [&_a]:underline-offset-2 [&_p]:mb-0">
+          <div className="mt-6 [&_a]:text-cyan [&_a]:underline [&_a]:underline-offset-2 [&_p]:mb-0">
             <BlogSuggestion blogOrigin={`https://updates.${domain}`} />
           </div>
           <p className="mb-0 mt-8">
             If you need someone to talk to right now, our team is here.
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-4">
+          <div className="mt-6 flex flex-wrap items-center gap-6">
             <Link
               href="/webchat"
-              className={`${solidButton} bg-violet px-5 py-2.5 text-sm`}
+              className={`${solidButton} bg-violet px-12 py-2.5 text-sm`}
             >
               Get Help Now
             </Link>

@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import AppealPage from "@/pages/appeal";
+import { alertColour } from "@/components/appealUi";
 import { consumeLoginState, getLoginUrl } from "@/utils/keycloak";
 
 test.each([
@@ -874,13 +875,13 @@ test.each([
     "a success worded without 'submitted'",
     true,
     "Thanks, we have it.",
-    "alert-success",
+    alertColour.success,
   ],
   [
     "an error that mentions 'success'",
     false,
     "Not successful: try again.",
-    "alert-danger",
+    alertColour.danger,
   ],
 ])("colours %s by its outcome", async (_, ok, text, alertClass) => {
   sessionStorage.setItem("kc_token", validToken());
@@ -901,7 +902,7 @@ test.each([
     });
   }
   fireEvent.click(submit);
-  const alert = (await screen.findByText(text)).closest(".alert");
+  const alert = (await screen.findByText(text)).closest('[role="alert"]');
   expect(alert).toHaveClass(alertClass);
 });
 
@@ -948,9 +949,9 @@ test.each([
     answerQuestions();
     fireEvent.click(submit);
     const alert = (await screen.findByText(shown, { exact: false })).closest(
-      ".alert",
+      '[role="alert"]',
     );
-    expect(alert).toHaveClass("alert-danger");
+    expect(alert).toHaveClass(alertColour.danger);
     expect(screen.queryByText("Under Review")).toBeNull();
     expect(
       screen.getByRole("textbox", { name: /why you were banned/i }),
@@ -979,8 +980,8 @@ test("shows the not-banned page when the ban was lifted before the appeal was se
   expect(
     await screen.findByRole("heading", { name: "Not Banned" }),
   ).toBeVisible();
-  expect(screen.getByText(message).closest(".alert")).toHaveClass(
-    "alert-danger",
+  expect(screen.getByText(message).closest('[role="alert"]')).toHaveClass(
+    alertColour.danger,
   );
 });
 
@@ -988,7 +989,7 @@ test.each([
   [
     "a sent reminder",
     { success: true, message: "Your reminder has been sent!" },
-    "alert-success",
+    alertColour.success,
   ],
   [
     "a reminder that mentions 'sent' but failed",
@@ -997,7 +998,7 @@ test.each([
       error: "REMIND_FAILED",
       message: "Something went wrong. Your reminder was not sent.",
     },
-    "alert-danger",
+    alertColour.danger,
   ],
   [
     "a reminder sent too soon",
@@ -1006,7 +1007,7 @@ test.each([
       error: "REMIND_FAILED",
       message: "You can send another reminder in 12 hours",
     },
-    "alert-danger",
+    alertColour.danger,
   ],
 ])("colours %s by its outcome", async (_, body, alertClass) => {
   sessionStorage.setItem("kc_token", validToken());
@@ -1019,7 +1020,9 @@ test.each([
     .mockResolvedValueOnce(reply({ ...pending, reminded_at: daysAgo(0) }));
   render(<AppealPage />);
   fireEvent.click(await screen.findByRole("button", { name: "Send Reminder" }));
-  const alert = (await screen.findByText(body.message)).closest(".alert");
+  const alert = (await screen.findByText(body.message)).closest(
+    '[role="alert"]',
+  );
   expect(alert).toHaveClass(alertClass);
   // Only a reminder that was sent changes the appeal, so only then is it reloaded.
   await waitFor(() =>

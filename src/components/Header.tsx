@@ -217,7 +217,7 @@ function NavAnchor({
 const buttonReset =
   "appearance-none [background:none] [border:none] [font:inherit]";
 const topLinkClass =
-  "whitespace-nowrap rounded-lg px-3 py-2 text-sm text-mute transition hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
+  "whitespace-nowrap rounded-lg px-4 py-2 text-sm text-mute transition hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 const panelLinkClass =
   "block rounded-md px-2 py-1.5 text-sm text-ink transition hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 
@@ -281,7 +281,7 @@ function Header() {
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-50 border-b border-line/60 bg-night/85 text-ink backdrop-blur">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-5">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-6 px-12">
           <Link href="/" className="shrink-0" onClick={closeAll}>
             {/* 36px tall is about 102px wide. Without sizes, Next serves its 3840px
                 variant (109 KB) for this; it's at the top of every page, so load it
@@ -333,7 +333,7 @@ function Header() {
                   />
                 </button>
                 {openMenu === menu.label && (
-                  <div className="absolute left-1/2 top-full w-max -translate-x-1/2 pt-3">
+                  <div className="absolute left-1/2 top-full w-max -translate-x-1/2 pt-4">
                     <div className="grid grid-cols-2 gap-x-10 gap-y-6 rounded-2xl border-[1px] border-solid border-line bg-surface p-6 shadow-2xl shadow-night/60">
                       {menu.groups.map((group) => (
                         <div key={group.label} className="min-w-40">
@@ -368,16 +368,16 @@ function Header() {
             ))}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-3">
+          <div className="flex shrink-0 items-center gap-4">
             <a
               href="https://discord.gg/tripsit"
-              className="hidden rounded-full border-[1px] border-solid border-cyan px-4 py-2 text-sm text-cyan transition hover:bg-cyan/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan md:block"
+              className="hidden rounded-full border-[1px] border-solid border-cyan px-6 py-2 text-sm text-cyan transition hover:bg-cyan/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan md:block"
             >
               Join Discord
             </a>
             <Link
               href="/webchat"
-              className={`${solidButton} hidden bg-violet px-4 py-2 text-sm md:block`}
+              className={`${solidButton} hidden bg-violet px-6 py-2 text-sm md:block`}
               onClick={closeAll}
             >
               Get Help Now
@@ -401,19 +401,19 @@ function Header() {
       {mobileOpen && (
         <nav
           aria-label="Mobile"
-          className="fixed inset-x-0 bottom-0 top-20 z-40 overflow-y-auto border-t border-line/60 bg-night px-5 pb-16 pt-6 text-ink lg:hidden"
+          className="fixed inset-x-0 bottom-0 top-20 z-40 overflow-y-auto border-t border-line/60 bg-night px-12 pb-16 pt-6 text-ink lg:hidden"
         >
-          <div className="mb-6 flex gap-3 md:hidden">
+          <div className="mb-6 flex gap-4 md:hidden">
             <Link
               href="/webchat"
-              className={`${solidButton} flex-1 bg-violet px-4 py-2.5 text-center text-sm`}
+              className={`${solidButton} flex-1 bg-violet px-6 py-2.5 text-center text-sm`}
               onClick={closeAll}
             >
               Get Help Now
             </Link>
             <a
               href="https://discord.gg/tripsit"
-              className="flex-1 rounded-full border-[1px] border-solid border-line px-4 py-2.5 text-center text-sm text-ink transition hover:text-cyan"
+              className="flex-1 rounded-full border-[1px] border-solid border-line px-6 py-2.5 text-center text-sm text-ink transition hover:text-cyan"
             >
               Join Discord
             </a>

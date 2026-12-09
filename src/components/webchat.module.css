@@ -1,0 +1,246 @@
+.shell {
+  --chat-ink: #e9ecfb;
+  --chat-muted: #b5bdd9;
+  --chat-line: #364164;
+  --chat-accent: #46d8ec;
+  width: min(100% - 40px, 840px);
+  margin: 0 auto;
+  padding: 36px 0 28px;
+  color: var(--chat-ink);
+}
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+.brand {
+  color: var(--chat-accent);
+  font-weight: 700;
+  font-size: 20px;
+  text-decoration: none;
+}
+.heading h1 {
+  font-size: clamp(24px, 4vw, 36px);
+  line-height: 1.25;
+  margin: 12px 0;
+  color: inherit;
+}
+.heading p,
+.hint {
+  color: var(--chat-muted);
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 0;
+}
+.connection {
+  font-size: 13px;
+  white-space: nowrap;
+  padding-top: 8px;
+  color: var(--chat-muted);
+}
+.notice {
+  border-left: 3px solid var(--chat-accent);
+  padding: 12px 16px;
+  background: #141930;
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 0 0 28px;
+}
+.shell h2 {
+  font-size: 20px;
+  line-height: 1.4;
+  color: inherit;
+  margin: 0 0 20px;
+}
+.intake,
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.shell label {
+  font-size: 15px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+.shell input,
+.shell textarea {
+  width: 100%;
+  color: var(--chat-ink);
+  background: #141930;
+  border: 1px solid var(--chat-line);
+  border-radius: 6px;
+  padding: 12px 14px;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  min-height: 48px;
+}
+.shell textarea {
+  resize: vertical;
+}
+.shell button {
+  align-self: flex-start;
+  min-height: 46px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 10px 18px;
+  background: var(--chat-accent);
+  color: #0b0e1a;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+.shell button:hover:not(:disabled) {
+  background: #8ae8f5;
+}
+.shell button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.shell .secondary {
+  background: transparent;
+  border-color: var(--chat-line);
+  color: var(--chat-ink);
+}
+.shell .secondary:hover:not(:disabled) {
+  background: #202945;
+}
+.shell :is(button, input, textarea, a, summary):focus-visible {
+  outline: 3px solid var(--chat-accent);
+  outline-offset: 4px;
+}
+.shell a {
+  color: var(--chat-accent);
+  text-underline-offset: 3px;
+}
+.error {
+  border: 1px solid #d79969;
+  padding: 14px;
+  margin-bottom: 20px;
+  color: #ffddc2;
+  line-height: 1.7;
+}
+.loading {
+  padding: 20px 0;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+}
+.toolbar h2 {
+  margin: 0;
+}
+.messages {
+  height: min(52dvh, 520px);
+  min-height: 180px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  border-top: 1px solid var(--chat-line);
+  border-bottom: 1px solid var(--chat-line);
+  padding: 16px 8px 16px 0;
+  scrollbar-gutter: stable;
+}
+.message,
+.guest {
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  border-left: 2px solid var(--chat-line);
+}
+.guest {
+  border-left-color: var(--chat-accent);
+  background: #141930;
+}
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 14px;
+}
+.byline time {
+  color: var(--chat-muted);
+  font-size: 12px;
+}
+.message p,
+.guest p {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  line-height: 1.7;
+}
+.composer {
+  padding-top: 16px;
+}
+.sendRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.sendRow > span {
+  margin-right: auto;
+}
+.privacy {
+  margin-top: 28px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--chat-muted);
+}
+.privacy summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: list-item;
+  padding: 10px 0;
+}
+.privacy p {
+  max-width: 75ch;
+}
+.privacy button {
+  margin: 8px 0 8px 16px;
+}
+.deleteConfirm {
+  border: 1px solid var(--chat-line);
+  padding: 16px;
+}
+.deleteConfirm button {
+  margin-left: 0;
+  margin-right: 12px;
+}
+@media (max-width: 540px) {
+  .shell {
+    width: calc(100% - 32px);
+    padding-top: 24px;
+  }
+  .heading {
+    gap: 12px;
+  }
+  .connection {
+    font-size: 12px;
+  }
+  .toolbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .shell button {
+    width: 100%;
+  }
+  .privacy button {
+    margin-left: 0;
+  }
+  .messages {
+    height: 46dvh;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell button {
+    transition: none;
+  }
+}

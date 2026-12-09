@@ -1,38 +1,492 @@
-import * as React from "react";
-import dynamic from "next/dynamic";
-import type { Props as WidgetBotProps } from "@widgetbot/react-embed";
-import { getWebchatGuest } from "./webchatGuest";
+import { SubmitEvent, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import styles from "./webchat.module.css";
 
-// Signs visitors in as a generated guest (such as "CalmWhale42") so they can type straight
-// away instead of first picking a name. The guest is added inside this browser-only chunk, so
-// it is only ever made in the browser, where it is saved.
-const WidgetBot = dynamic(
-  () =>
-    import("@widgetbot/react-embed").then(({ default: Embed }) => ({
-      default: function GuestWidgetBot(props: WidgetBotProps) {
-        return <Embed {...props} {...getWebchatGuest()} />;
-      },
-    })),
-  {
-    ssr: false,
-    loading: () => <p>Loading...</p>,
-  },
-);
+type ChatMessage = {
+  id: string;
+  author: string;
+  text: string;
+  at: string;
+  guest: boolean;
+};
+type ChatState = {
+  status: string;
+  displayName: string | null;
+  messages: ChatMessage[];
+};
+class ChatError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+const base = "/api/v2/webchat";
+const active = new Set(["OPEN", "OWNED"]);
+const statusText: Record<string, string> = {
+  PREPARING: "Opening your conversation…",
+  FAILED: "Your request needs attention",
+  OPEN: "Waiting for a volunteer",
+  OWNED: "A volunteer is helping",
+  RESOLVED: "Conversation resolved",
+  CLOSED: "Conversation ended",
+  ARCHIVED: "Conversation archived",
+  DELETED: "Conversation deleted",
+  EXPIRED: "Your session has expired",
+};
+async function api<T>(path: string, method = "GET", body?: object): Promise<T> {
+  const response = await fetch(`${base}${path}`, {
+    method,
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: {
+      Accept: "application/json",
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(25000),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok)
+    throw new ChatError(
+      response.status,
+      result.error ??
+        result.message ??
+        "Chat could not connect. Please try again.",
+    );
+  return result;
+}
 
-const parameters =
-  process.env.NODE_ENV === "production"
-    ? {
-        server: "179641883222474752",
-        channel: "1021385869262864464",
-        shard: "https://emerald.widgetbot.io",
-        className: "widgetbot",
+async function loadChatState(initial: boolean): Promise<ChatState> {
+  try {
+    return await api<ChatState>("/session");
+  } catch (failure) {
+    if (!initial || !(failure instanceof ChatError) || failure.status !== 401)
+      throw failure;
+    return api<ChatState>("/session", "POST", {});
+  }
+}
+
+export default function Webchat() {
+  const [chat, setChat] = useState<ChatState | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [pending, setPending] = useState<{
+    requestId: string;
+    text: string;
+  } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const deleted = useRef(false);
+  const log = useRef<HTMLDivElement>(null);
+  const nearBottom = useRef(true);
+  const acceptState = useCallback((state: ChatState) => {
+    if (!deleted.current) {
+      setChat(state);
+      setConnected(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let delay = 5000;
+    const onPollFailure = (failure: unknown, initial: boolean): boolean => {
+      if (cancelled || deleted.current) return false;
+      setConnected(false);
+      if (failure instanceof ChatError && [401, 410].includes(failure.status)) {
+        setChat({
+          status: failure.status === 410 ? "DELETED" : "EXPIRED",
+          displayName: null,
+          messages: [],
+        });
+        return false;
       }
-    : {
-        server: "960606557622657026",
-        channel: "1052634176161054782",
-        className: "widgetbot",
-      };
+      if (initial)
+        setError(
+          failure instanceof Error
+            ? failure.message
+            : "Chat could not connect.",
+        );
+      delay = Math.min(delay * 2, 30000);
+      return true;
+    };
+    const poll = async (initial = false) => {
+      if (deleted.current) return;
+      try {
+        const state = await loadChatState(initial);
+        if (cancelled || deleted.current) return;
+        acceptState(state);
+        delay = 5000;
+        if (["DELETED", "EXPIRED"].includes(state.status)) return;
+      } catch (failure) {
+        if (!onPollFailure(failure, initial)) return;
+      }
+      if (!cancelled) timer = setTimeout(schedulePoll, delay);
+    };
+    function schedulePoll() {
+      if (document.hidden) timer = setTimeout(poll, 30000);
+      else void poll();
+    }
+    void poll(true);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [acceptState, retry]);
 
-const Webchat = () => <WidgetBot {...parameters} />;
+  useEffect(() => {
+    if (nearBottom.current && log.current)
+      log.current.scrollTop = log.current.scrollHeight;
+  }, [chat?.messages]);
 
-export default Webchat;
+  async function requestHelp(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    setError("");
+    try {
+      acceptState(
+        await api<ChatState>("/request", "POST", {
+          displayName: data.get("displayName"),
+          triage: data.get("triage"),
+          intro: data.get("intro"),
+        }),
+      );
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Your request could not be confirmed.",
+      );
+      // A lost response may still have created the request. Resume before permitting another submission.
+      try {
+        acceptState(await api<ChatState>("/session"));
+      } catch {
+        setConnected(false);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function send(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || !chat || !active.has(chat.status)) return;
+    const message = pending ?? {
+      requestId: crypto.randomUUID(),
+      text: draft.trim(),
+    };
+    if (!message.text) return;
+    setPending(message);
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{ uncertain: boolean }>(
+        "/messages",
+        "POST",
+        message,
+      );
+      if (result.uncertain)
+        setError(
+          "Delivery is unconfirmed. Check the conversation before continuing; your message will not be resent automatically.",
+        );
+      else {
+        setDraft("");
+        setPending(null);
+        nearBottom.current = true;
+      }
+      acceptState(await api<ChatState>("/session"));
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "Delivery could not be confirmed. Check delivery before trying again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function endConversation(remove = false) {
+    setBusy(true);
+    setError("");
+    try {
+      if (remove) {
+        await api("/session", "DELETE");
+        deleted.current = true;
+        setChat({ status: "DELETED", displayName: null, messages: [] });
+      } else acceptState(await api<ChatState>("/resolve", "POST", {}));
+      setDraft("");
+      setPending(null);
+      setConfirmDelete(false);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "The action could not be confirmed. Please check the conversation state.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const writable = chat && active.has(chat.status);
+  let sendLabel = "Send message";
+  if (pending) sendLabel = "Check delivery";
+  if (busy) sendLabel = "Sending…";
+  return (
+    <section className={styles.shell} aria-label="TripSit support chat">
+      <header className={styles.heading}>
+        <div>
+          <Link className={styles.brand} href="/" aria-label="TripSit home">
+            TripSit
+          </Link>
+          <h1>A place to talk it through.</h1>
+          <p>One conversation with our volunteer support team.</p>
+        </div>
+        <output className={styles.connection}>
+          {connected ? "Connected" : "Connecting…"}
+        </output>
+      </header>
+      <p className={styles.notice}>
+        We’re volunteers, not medical professionals. If this is a medical
+        emergency please contact your local emergency services: we do not call
+        EMS on behalf of anyone.
+      </p>
+      {error && (
+        <div className={styles.error} role="alert">
+          {error}
+        </div>
+      )}
+      {!chat && (
+        <div className={styles.loading}>
+          <p>Connecting to TripSit…</p>
+          <button
+            type="button"
+            onClick={() => {
+              setError("");
+              setRetry((value) => value + 1);
+            }}
+          >
+            Try connecting again
+          </button>
+        </div>
+      )}
+      {chat?.status === "NEW" && (
+        <form onSubmit={requestHelp} className={styles.intake}>
+          <h2>Tell us what’s going on</h2>
+          <label htmlFor="chat-name">What should we call you?</label>
+          <input
+            id="chat-name"
+            name="displayName"
+            autoComplete="off"
+            maxLength={32}
+            required
+            disabled={busy}
+          />
+          <label htmlFor="chat-triage">
+            What substance? How much taken? How long ago?
+          </label>
+          <input
+            id="chat-triage"
+            name="triage"
+            maxLength={120}
+            aria-describedby="triage-help"
+            disabled={busy}
+          />
+          <p id="triage-help" className={styles.hint}>
+            Leave this blank if your situation isn’t about a substance.
+          </p>
+          <label htmlFor="chat-intro">
+            What’s going on? Give us the details!
+          </label>
+          <textarea
+            id="chat-intro"
+            name="intro"
+            rows={4}
+            maxLength={1100}
+            required
+            disabled={busy}
+          />
+          <p className={styles.hint}>
+            Your chosen name and messages are shared with the support team in a
+            private Discord thread. You don’t need a Discord account. Keep this
+            browser open to return to the conversation.
+          </p>
+          <button type="submit" disabled={busy || !connected}>
+            {busy ? "Opening your chat…" : "Ask for support"}
+          </button>
+        </form>
+      )}
+      {chat && chat.status !== "NEW" && (
+        <div className={styles.conversation}>
+          <div className={styles.toolbar}>
+            <h2>{statusText[chat.status] ?? "Your conversation"}</h2>
+            {writable && (
+              <button
+                className={styles.secondary}
+                type="button"
+                disabled={busy}
+                onClick={() => void endConversation()}
+              >
+                I’m good now!
+              </button>
+            )}
+          </div>
+          {chat.status === "FAILED" && (
+            <p>
+              Your request was saved, but we couldn’t finish opening the
+              conversation. Please contact{" "}
+              <a href="mailto:discord@tripsit.me">discord@tripsit.me</a> for
+              help. Don’t submit the request again.
+            </p>
+          )}
+          {chat.status === "EXPIRED" && (
+            <p>
+              This browser no longer has access to the conversation. Your chosen
+              name cannot be used to recover it.
+            </p>
+          )}
+          <div
+            ref={log}
+            className={styles.messages}
+            role="log"
+            aria-label="Conversation"
+            aria-live="polite"
+            aria-relevant="additions text"
+            onScroll={() => {
+              const element = log.current;
+              if (element)
+                nearBottom.current =
+                  element.scrollHeight -
+                    element.scrollTop -
+                    element.clientHeight <
+                  80;
+            }}
+          >
+            {chat.messages.length >= 100 && (
+              <p className={styles.hint}>Showing the latest 100 messages.</p>
+            )}
+            {chat.status === "OPEN" && chat.messages.length === 0 && (
+              <p className={styles.hint}>
+                Your request is with the team. A volunteer will reply here as
+                soon as they’re available.
+              </p>
+            )}
+            {chat.messages.map((message) => (
+              <article
+                key={message.id}
+                className={message.guest ? styles.guest : styles.message}
+              >
+                <div className={styles.byline}>
+                  <strong>
+                    {message.guest
+                      ? `${chat.displayName} (you)`
+                      : message.author}
+                  </strong>
+                  <time dateTime={message.at}>
+                    {new Date(message.at).toLocaleTimeString([], {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                </div>
+                <p>{message.text}</p>
+              </article>
+            ))}
+          </div>
+          {writable && (
+            <form className={styles.composer} onSubmit={send}>
+              <label htmlFor="chat-message">Your message</label>
+              <textarea
+                id="chat-message"
+                rows={3}
+                maxLength={2000}
+                value={draft}
+                readOnly={Boolean(pending)}
+                onChange={(event) => setDraft(event.target.value)}
+                disabled={busy}
+              />
+              <div className={styles.sendRow}>
+                <span className={styles.hint}>{draft.length}/2,000</span>
+                {pending && !busy && (
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    onClick={() => {
+                      setPending(null);
+                      setDraft("");
+                      setError("");
+                    }}
+                  >
+                    Continue without resending
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={busy || !connected || (!pending && !draft.trim())}
+                >
+                  {sendLabel}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+      <footer className={styles.privacy}>
+        <details>
+          <summary>Privacy and your conversation</summary>
+          <p>
+            Your conversation is stored in Discord and removed on TripSit’s
+            support-ticket schedule, normally six days. TripBot stores your
+            chosen name and session details, with a brief message cache. Losing
+            or clearing your browser session removes your access.{" "}
+            <a href="https://wiki.tripsit.me/wiki/Privacy_Policy">
+              Privacy policy
+            </a>
+            {"."}
+          </p>
+          {chat && !["EXPIRED", "DELETED"].includes(chat.status) && (
+            <>
+              <a href={`${base}/privacy`} target="_blank" rel="noreferrer">
+                View my session data
+              </a>
+              <button
+                className={styles.secondary}
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete my conversation
+              </button>
+              {confirmDelete && (
+                <div className={styles.deleteConfirm}>
+                  <p>
+                    Delete your conversation and staff discussion from Discord,
+                    plus your guest session data? This cannot be undone.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void endConversation(true)}
+                  >
+                    Delete permanently
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    onClick={() => setConfirmDelete(false)}
+                  >
+                    Keep my conversation
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </details>
+      </footer>
+    </section>
+  );
+}

@@ -13,6 +13,7 @@ type ChatState = {
   status: string;
   displayName: string | null;
   messages: ChatMessage[];
+  intake?: { triage: string; intro: string } | null;
 };
 class ChatError extends Error {
   constructor(
@@ -237,24 +238,39 @@ export default function Webchat() {
   if (pending) sendLabel = "Check delivery";
   if (busy) sendLabel = "Sending…";
   return (
-    <section className={styles.shell} aria-label="TripSit support chat">
+    <section
+      className={`${styles.shell} ${chat && chat.status !== "NEW" ? styles.inConversation : ""}`}
+      aria-label="TripSit support chat"
+    >
       <header className={styles.heading}>
         <div>
           <Link className={styles.brand} href="/" aria-label="TripSit home">
             TripSit
           </Link>
-          <h1>A place to talk it through.</h1>
+          <h1>
+            {chat && chat.status !== "NEW"
+              ? "Your conversation"
+              : "A place to talk it through."}
+          </h1>
           <p>One conversation with our volunteer support team.</p>
         </div>
         <output className={styles.connection}>
           {connected ? "Connected" : "Connecting…"}
         </output>
       </header>
-      <p className={styles.notice}>
-        We’re volunteers, not medical professionals. If this is a medical
-        emergency please contact your local emergency services: we do not call
-        EMS on behalf of anyone.
-      </p>
+      <aside className={styles.notice} aria-label="Before we talk">
+        <p>
+          We’re volunteers, not medical professionals. If this is a medical
+          emergency please contact your local emergency services: we do not call
+          EMS on behalf of anyone.
+        </p>
+        {writable && (
+          <p>
+            When you’re feeling better, use the “I’m good now!” button to let
+            the team know you’re okay.
+          </p>
+        )}
+      </aside>
       {error && (
         <div className={styles.error} role="alert">
           {error}
@@ -275,53 +291,101 @@ export default function Webchat() {
         </div>
       )}
       {chat?.status === "NEW" && (
-        <form onSubmit={requestHelp} className={styles.intake}>
-          <h2>Tell us what’s going on</h2>
-          <label htmlFor="chat-name">What should we call you?</label>
-          <input
-            id="chat-name"
-            name="displayName"
-            autoComplete="off"
-            maxLength={32}
-            required
-            disabled={busy}
-          />
-          <label htmlFor="chat-triage">
-            What substance? How much taken? How long ago?
-          </label>
-          <input
-            id="chat-triage"
-            name="triage"
-            maxLength={120}
-            aria-describedby="triage-help"
-            disabled={busy}
-          />
-          <p id="triage-help" className={styles.hint}>
-            Leave this blank if your situation isn’t about a substance.
-          </p>
-          <label htmlFor="chat-intro">
-            What’s going on? Give us the details!
-          </label>
-          <textarea
-            id="chat-intro"
-            name="intro"
-            rows={4}
-            maxLength={1100}
-            required
-            disabled={busy}
-          />
-          <p className={styles.hint}>
-            Your chosen name and messages are shared with the support team in a
-            private Discord thread. You don’t need a Discord account. Keep this
-            browser open to return to the conversation.
-          </p>
-          <button type="submit" disabled={busy || !connected}>
-            {busy ? "Opening your chat…" : "Ask for support"}
-          </button>
-        </form>
+        <>
+          <aside
+            className={styles.resources}
+            aria-label="Other support options"
+          >
+            <h2>Other support options</h2>
+            <p>
+              Not in an emergency, but still want to talk to a mental health
+              advisor? Warm lines provide non-crisis mental health support and
+              guidance from trained volunteers.{" "}
+              <a
+                href="https://warmline.org/warmdir.html#directory"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Find a warm line
+              </a>
+            </p>
+            <p>
+              The wonderful people at the Fireside project can also help you
+              through a rough trip.{" "}
+              <a
+                href="https://firesideproject.org/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Visit the Fireside Project
+              </a>
+            </p>
+          </aside>
+          <form onSubmit={requestHelp} className={styles.intake}>
+            <h2>Tell us what’s going on</h2>
+            <label htmlFor="chat-name">What should we call you?</label>
+            <input
+              id="chat-name"
+              name="displayName"
+              autoComplete="off"
+              maxLength={32}
+              required
+              disabled={busy}
+            />
+            <label htmlFor="chat-triage">
+              What substance? How much taken? How long ago?
+            </label>
+            <input
+              id="chat-triage"
+              name="triage"
+              maxLength={120}
+              aria-describedby="triage-help"
+              disabled={busy}
+            />
+            <p id="triage-help" className={styles.hint}>
+              Leave this blank if your situation isn’t about a substance.
+            </p>
+            <label htmlFor="chat-intro">
+              What’s going on? Give us the details!
+            </label>
+            <textarea
+              id="chat-intro"
+              name="intro"
+              rows={4}
+              maxLength={1100}
+              required
+              disabled={busy}
+            />
+            <p className={styles.hint}>
+              Your chosen name and messages are shared with the support team in
+              a private Discord thread. You don’t need a Discord account. Keep
+              this browser open to return to the conversation.
+            </p>
+            <button type="submit" disabled={busy || !connected}>
+              {busy ? "Opening your chat…" : "Ask for support"}
+            </button>
+          </form>
+        </>
       )}
       {chat && chat.status !== "NEW" && (
         <div className={styles.conversation}>
+          {chat.intake && (
+            <details className={styles.requestSummary}>
+              <summary>
+                Your request{chat.displayName ? `, ${chat.displayName}` : ""}
+              </summary>
+              <dl>
+                <div>
+                  <dt>You’ve taken</dt>
+                  <dd>{chat.intake.triage || "No substance details given"}</dd>
+                </div>
+                <div>
+                  <dt>Your issue</dt>
+                  <dd>{chat.intake.intro}</dd>
+                </div>
+              </dl>
+            </details>
+          )}
           <div className={styles.toolbar}>
             <h2>{statusText[chat.status] ?? "Your conversation"}</h2>
             {writable && (
@@ -369,11 +433,14 @@ export default function Webchat() {
             {chat.messages.length >= 100 && (
               <p className={styles.hint}>Showing the latest 100 messages.</p>
             )}
-            {chat.status === "OPEN" && chat.messages.length === 0 && (
-              <p className={styles.hint}>
-                Your request is with the team. A volunteer will reply here as
-                soon as they’re available.
-              </p>
+            {writable && chat.messages.length === 0 && (
+              <div className={styles.waiting}>
+                <p>You’re in the right place.</p>
+                <p className={styles.hint}>
+                  Your request is with the team. A volunteer will reply here as
+                  soon as they’re available. You can add anything else below.
+                </p>
+              </div>
             )}
             {chat.messages.map((message) => (
               <article
@@ -402,7 +469,7 @@ export default function Webchat() {
               <label htmlFor="chat-message">Your message</label>
               <textarea
                 id="chat-message"
-                rows={3}
+                rows={2}
                 maxLength={2000}
                 value={draft}
                 readOnly={Boolean(pending)}

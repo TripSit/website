@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import WebchatPage from "@/pages/webchat";
 
 const fetchMock = jest.fn();
@@ -154,4 +160,48 @@ test("shows connection failure without inventing successful chat", async () => {
     "Guest chat is not available yet.",
   );
   expect(screen.queryByRole("log")).not.toBeInTheDocument();
+});
+
+test("shows warm lines and Fireside before asking for support", async () => {
+  render(<WebchatPage />);
+  await screen.findByRole("button", { name: "Ask for support" });
+  const resources = screen.getByRole("complementary", {
+    name: "Other support options",
+  });
+  expect(
+    within(resources).getByRole("link", { name: "Find a warm line" }),
+  ).toHaveAttribute("href", "https://warmline.org/warmdir.html#directory");
+  expect(
+    within(resources).getByRole("link", { name: "Visit the Fireside Project" }),
+  ).toHaveAttribute("href", "https://firesideproject.org/");
+  expect(
+    resources.compareDocumentPosition(
+      screen.getByRole("button", { name: "Ask for support" }),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+test("keeps safety, finish guidance and intake above the conversation on resume", async () => {
+  fetchMock.mockResolvedValue(
+    response({
+      ...state("OPEN"),
+      intake: { triage: "Tea", intro: "Feeling anxious" },
+    }),
+  );
+  render(<WebchatPage />);
+  const log = await screen.findByRole("log");
+  expect(
+    screen.getByRole("complementary", { name: "Before we talk" }),
+  ).toHaveTextContent("we do not call EMS on behalf of anyone");
+  expect(screen.getByText(/When you’re feeling better/)).toBeVisible();
+  const summary = screen.getByText("Your request, Ally");
+  expect(
+    summary.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.click(summary);
+  expect(screen.getByText("Feeling anxious")).toBeVisible();
+  expect(within(log).queryByText("Feeling anxious")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("complementary", { name: "Other support options" }),
+  ).not.toBeInTheDocument();
 });

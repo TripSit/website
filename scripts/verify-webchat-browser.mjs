@@ -16,7 +16,15 @@ try {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const state = { status: "NEW", displayName: "Browser test", messages: [] };
+  const state = {
+    status: "NEW",
+    displayName: "Browser test",
+    messages: [],
+    intake: {
+      triage: "Tea",
+      intro: "Feeling anxious and looking for someone to talk to.",
+    },
+  };
   await page.setRequestInterception(true);
   page.on("request", async (request) => {
     const url = new URL(request.url());
@@ -58,6 +66,10 @@ try {
     await page.setViewport({ width, height: 900 });
     await page.goto(`${origin}/webchat`, { waitUntil: "networkidle0" });
     await page.waitForSelector("#chat-name");
+    assert.ok(await page.$('a[href="https://firesideproject.org/"]'));
+    assert.ok(
+      await page.$('a[href="https://warmline.org/warmdir.html#directory"]'),
+    );
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,
@@ -74,6 +86,12 @@ try {
   await page.type("#chat-intro", "Synthetic UI test; no support needed.");
   await page.click('button[type="submit"]');
   await page.waitForSelector("#chat-message");
+  await page.click("details summary");
+  assert.ok(
+    (await page.content()).includes(
+      "Feeling anxious and looking for someone to talk to.",
+    ),
+  );
   await page.type("#chat-message", "Thanks for being here.");
   await page.click('button[type="submit"]');
   await page.waitForFunction(() =>

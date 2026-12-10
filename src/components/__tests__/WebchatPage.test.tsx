@@ -635,3 +635,50 @@ test("does not let an older in-flight poll replace a newer streamed reply", asyn
     });
   }
 });
+
+test("starts archived conversations with a saved name and empty intake fields", async () => {
+  fetchMock.mockResolvedValue(
+    response({
+      ...state("ARCHIVED"),
+      intake: { triage: "Previous substance", intro: "Previous question" },
+    }),
+  );
+  render(<WebchatPage />);
+  await screen.findByRole("heading", { name: "Conversation archived" });
+  expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
+  fetchMock.mockResolvedValue(response(state()));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start a new conversation" }),
+  );
+  expect(await screen.findByLabelText("What should we call you?")).toHaveValue(
+    "Ally",
+  );
+  expect(
+    screen.getByLabelText("What substance? How much taken? How long ago?"),
+  ).toHaveValue("");
+  expect(
+    screen.getByLabelText("What’s going on? Give us the details!"),
+  ).toHaveValue("");
+  expect(
+    screen.getByLabelText("What’s going on? Give us the details!"),
+  ).toBeRequired();
+  expect(screen.queryByRole("log")).not.toBeInTheDocument();
+  expect(
+    fetchMock.mock.calls.some((call) => call[0].endsWith("/request")),
+  ).toBe(false);
+});
+
+test("offers the shared theme switch without losing a drafted message", async () => {
+  document.documentElement.dataset.theme = "light";
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  const composer = await screen.findByLabelText("Your message");
+  fireEvent.change(composer, { target: { value: "Still writing" } });
+  fireEvent.click(screen.getByRole("button", { name: "Use the dark theme" }));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(localStorage.getItem("theme")).toBe("dark");
+  expect(composer).toHaveValue("Still writing");
+  fireEvent.click(screen.getByRole("button", { name: "Use the light theme" }));
+  expect(document.documentElement.dataset.theme).toBe("light");
+  delete document.documentElement.dataset.theme;
+});

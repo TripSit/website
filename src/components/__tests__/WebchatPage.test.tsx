@@ -1,27 +1,637 @@
-import { render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import WebchatPage from "@/pages/webchat";
 
-jest.mock(
-  "next/dynamic",
-  () => () =>
-    function Widget({ server, channel }: { server: string; channel: string }) {
-      return (
-        <section
-          aria-label="Chat widget"
-          data-server={server}
-          data-channel={channel}
-        />
-      );
-    },
+const fetchMock = jest.fn();
+const state = (status = "NEW", messages: object[] = []) => ({
+  status,
+  displayName: status === "NEW" ? null : "Ally",
+  messages,
+});
+const response = (body: object, status = 200) => ({
+  ok: status < 400,
+  status,
+  json: async () => body,
+});
+beforeEach(() => {
+  localStorage.clear();
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue(response(state()));
+  global.fetch = fetchMock;
+  Object.defineProperty(AbortSignal, "timeout", {
+    configurable: true,
+    value: () => new AbortController().signal,
+  });
+});
+
+test("shows the guest intake without Discord navigation", async () => {
+  render(<WebchatPage />);
+  expect(
+    await screen.findByLabelText("What should we call you?"),
+  ).toBeVisible();
+  expect(
+    screen.getByLabelText("What substance? How much taken? How long ago?"),
+  ).not.toBeRequired();
+  expect(
+    screen.queryByRole("navigation", { name: "Main" }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "TripSit home" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+});
+test("bootstraps an HttpOnly session through the backend after a missing cookie", async () => {
+  fetchMock.mockResolvedValueOnce(response({}, 401));
+  render(<WebchatPage />);
+  await screen.findByLabelText("What should we call you?");
+  expect(fetchMock.mock.calls[1][0]).toBe("/api/v2/webchat/session");
+  expect(fetchMock.mock.calls[1][1]).toEqual(
+    expect.objectContaining({ method: "POST", credentials: "same-origin" }),
+  );
+});
+test("submits the existing intake fields and switches to one conversation", async () => {
+  render(<WebchatPage />);
+  fireEvent.change(await screen.findByLabelText("What should we call you?"), {
+    target: { value: "Ally" },
+  });
+  fireEvent.change(
+    screen.getByLabelText("What’s going on? Give us the details!"),
+    { target: { value: "Feeling anxious" } },
+  );
+  fetchMock.mockResolvedValueOnce(response(state("OPEN")));
+  fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+  expect(
+    await screen.findByRole("log", { name: "Conversation" }),
+  ).toBeVisible();
+  expect(fetchMock.mock.calls[1][1].body).toBe(
+    JSON.stringify({
+      displayName: "Ally",
+      triage: "",
+      intro: "Feeling anxious",
+    }),
+  );
+  expect(
+    screen.queryByLabelText("What should we call you?"),
+  ).not.toBeInTheDocument();
+});
+test("resumes the thread and displays helper text safely", async () => {
+  fetchMock.mockResolvedValue(
+    response(
+      state("OWNED", [
+        {
+          id: "1",
+          author: "Volunteer",
+          text: "<img src=x onerror=alert(1)>",
+          at: "2026-12-09T12:00:00Z",
+          guest: false,
+        },
+      ]),
+    ),
+  );
+  render(<WebchatPage />);
+  expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeVisible();
+  expect(screen.getByRole("log").querySelector("img")).toBeNull();
+  expect(
+    screen.getByRole("heading", { name: "A volunteer is helping" }),
+  ).toBeVisible();
+});
+test("retries uncertain sends with the same request ID", async () => {
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  fireEvent.change(await screen.findByLabelText("Your message"), {
+    target: { value: "Hello" },
+  });
+  fetchMock.mockResolvedValueOnce(response({ uncertain: true }, 202));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await screen.findByText(/Delivery is unconfirmed/);
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Check delivery" }),
+    ).toBeEnabled(),
+  );
+  const sent = JSON.parse(
+    fetchMock.mock.calls.find((call) => call[0].endsWith("/messages"))[1].body,
+  );
+  fetchMock.mockResolvedValueOnce(response({ uncertain: false }));
+  fireEvent.click(screen.getByRole("button", { name: "Check delivery" }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Your message")).toHaveValue(""),
+  );
+  const writes = fetchMock.mock.calls.filter((call) =>
+    call[0].endsWith("/messages"),
+  );
+  expect(JSON.parse(writes[1][1].body)).toEqual(sent);
+});
+test("resolution disables the composer", async () => {
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await screen.findByLabelText("Your message");
+  fetchMock.mockResolvedValueOnce(response(state("CLOSED")));
+  fireEvent.click(screen.getByRole("button", { name: "I’m good now!" }));
+  await screen.findByRole("heading", { name: "Conversation ended" });
+  expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
+});
+test("requires explicit confirmation before deleting a conversation", async () => {
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await screen.findByLabelText("Your message");
+  fireEvent.click(screen.getByText("Privacy and your conversation"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete my conversation" }),
+  );
+  expect(fetchMock.mock.calls.some((call) => call[1].method === "DELETE")).toBe(
+    false,
+  );
+  fetchMock.mockResolvedValueOnce(response({ deleted: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+  await screen.findByRole("heading", { name: "Conversation deleted" });
+  expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
+});
+test("shows connection failure without inventing successful chat", async () => {
+  fetchMock.mockResolvedValue(
+    response({ error: "Guest chat is not available yet." }, 503),
+  );
+  render(<WebchatPage />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Guest chat is not available yet.",
+  );
+  expect(screen.queryByRole("log")).not.toBeInTheDocument();
+});
+
+test("shows warm lines and Fireside before asking for support", async () => {
+  render(<WebchatPage />);
+  await screen.findByRole("button", { name: "Ask for support" });
+  const resources = screen.getByRole("complementary", {
+    name: "Other support options",
+  });
+  expect(
+    within(resources).getByRole("link", { name: "Find a warm line" }),
+  ).toHaveAttribute("href", "https://warmline.org/warmdir.html#directory");
+  expect(
+    within(resources).getByRole("link", { name: "Visit the Fireside Project" }),
+  ).toHaveAttribute("href", "https://firesideproject.org/");
+  expect(
+    resources.compareDocumentPosition(
+      screen.getByRole("button", { name: "Ask for support" }),
+    ) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+});
+
+test("keeps safety, finish guidance and intake above the conversation on resume", async () => {
+  fetchMock.mockResolvedValue(
+    response({
+      ...state("OPEN"),
+      intake: { triage: "Tea", intro: "Feeling anxious" },
+    }),
+  );
+  render(<WebchatPage />);
+  const log = await screen.findByRole("log");
+  expect(
+    screen.getByRole("complementary", { name: "Before we talk" }),
+  ).toHaveTextContent("we do not call EMS on behalf of anyone");
+  expect(screen.getByText(/When you’re feeling better/)).toBeVisible();
+  const summary = screen.getByText("Your request, Ally");
+  expect(
+    summary.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  fireEvent.click(summary);
+  expect(screen.getByText("Feeling anxious")).toBeVisible();
+  expect(within(log).queryByText("Feeling anxious")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("complementary", { name: "Other support options" }),
+  ).not.toBeInTheDocument();
+});
+
+test("prefills a remembered name after an expired session is explicitly restarted", async () => {
+  localStorage.setItem("tripsit.webchat.displayName", "River");
+  fetchMock.mockResolvedValue(response({}, 401));
+  render(<WebchatPage />);
+  await screen.findByRole("heading", { name: "Your session has expired" });
+  expect(screen.getByRole("status")).toHaveTextContent("Session ended");
+  expect(screen.queryByText("Connecting…")).not.toBeInTheDocument();
+  fetchMock.mockResolvedValue(response(state()));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start a new conversation" }),
+  );
+  expect(await screen.findByLabelText("What should we call you?")).toHaveValue(
+    "River",
+  );
+  expect(
+    fetchMock.mock.calls.some(
+      (call) =>
+        call[0].endsWith("/session") &&
+        call[1].body === JSON.stringify({ restart: true }),
+    ),
+  ).toBe(true);
+  expect(screen.queryByRole("log")).not.toBeInTheDocument();
+});
+
+test("remembers the server-confirmed name and forgets it on conversation deletion", async () => {
+  localStorage.setItem("tripsit.webchat.requestCount", "4");
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await screen.findByLabelText("Your message");
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBe("Ally");
+  fireEvent.click(screen.getByText("Privacy and your conversation"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete my conversation" }),
+  );
+  fetchMock.mockResolvedValueOnce(response({ deleted: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+  await screen.findByRole("heading", { name: "Conversation deleted" });
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBeNull();
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
+});
+
+test("still opens intake when browser storage is disabled", async () => {
+  const read = jest
+    .spyOn(Storage.prototype, "getItem")
+    .mockImplementation(() => {
+      throw new Error("Storage disabled");
+    });
+  const write = jest
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation(() => {
+      throw new Error("Storage disabled");
+    });
+  try {
+    render(<WebchatPage />);
+    expect(
+      await screen.findByLabelText("What should we call you?"),
+    ).toHaveValue("");
+    fireEvent.change(screen.getByLabelText("What should we call you?"), {
+      target: { value: "Ally" },
+    });
+    fireEvent.change(
+      screen.getByLabelText("What’s going on? Give us the details!"),
+      { target: { value: "Help" } },
+    );
+    fetchMock.mockResolvedValueOnce(response(state("OPEN")));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+    expect(await screen.findByRole("log")).toBeVisible();
+  } finally {
+    read.mockRestore();
+    write.mockRestore();
+  }
+});
+
+test("keeps the expired screen and saved name when restart fails", async () => {
+  localStorage.setItem("tripsit.webchat.displayName", "River");
+  fetchMock.mockResolvedValue(response({}, 401));
+  render(<WebchatPage />);
+  await screen.findByRole("heading", { name: "Your session has expired" });
+  fetchMock.mockResolvedValue(
+    response({ error: "Please wait before trying again." }, 429),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start a new conversation" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Please wait before trying again.",
+  );
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBe("River");
+  expect(
+    screen.queryByLabelText("What should we call you?"),
+  ).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Start a new conversation" }),
+    ).toBeEnabled(),
+  );
+});
+
+test("counts confirmed requests locally and shares context only when selected", async () => {
+  localStorage.setItem("tripsit.webchat.requestCount", "3");
+  const offset = jest
+    .spyOn(Date.prototype, "getTimezoneOffset")
+    .mockReturnValue(300);
+  try {
+    render(<WebchatPage />);
+    fireEvent.change(await screen.findByLabelText("What should we call you?"), {
+      target: { value: "Ally" },
+    });
+    fireEvent.change(
+      screen.getByLabelText("What’s going on? Give us the details!"),
+      { target: { value: "Help" } },
+    );
+    const share = screen.getByRole("checkbox", {
+      name: /Share my local time and browser request count/,
+    });
+    expect(share).not.toBeChecked();
+    fireEvent.click(share);
+    fetchMock.mockResolvedValueOnce(response(state("OPEN")));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+    await screen.findByRole("log");
+    expect(
+      JSON.parse(
+        fetchMock.mock.calls.find((call) => call[0].endsWith("/request"))[1]
+          .body,
+      ).browserContext,
+    ).toEqual({ requestNumber: 4, utcOffsetMinutes: 300 });
+    expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("4");
+    fireEvent.click(screen.getByText("Privacy and your conversation"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset request count" }),
+    );
+    expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
+    expect(screen.getByRole("log")).toBeVisible();
+  } finally {
+    offset.mockRestore();
+  }
+});
+
+test("does not increment the browser counter when resuming an existing chat", async () => {
+  localStorage.setItem("tripsit.webchat.requestCount", "4");
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await screen.findByRole("log");
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("4");
+});
+
+test("counts a confirmed request once after a lost submit response", async () => {
+  render(<WebchatPage />);
+  fireEvent.change(await screen.findByLabelText("What should we call you?"), {
+    target: { value: "Ally" },
+  });
+  fireEvent.change(
+    screen.getByLabelText("What’s going on? Give us the details!"),
+    { target: { value: "Help" } },
+  );
+  fetchMock
+    .mockRejectedValueOnce(new Error("Response lost"))
+    .mockResolvedValue(response(state("OPEN")));
+  fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+  await screen.findByRole("log");
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("1");
+});
+
+test.each(["PAUSED", "BLOCKED"])(
+  "shows %s clearly with support resources and no guest composer",
+  async (status) => {
+    fetchMock.mockResolvedValue(
+      response({
+        status,
+        displayName: "Ally",
+        messages: [],
+        notice: "Access restricted",
+        privacyAvailable: true,
+      }),
+    );
+    render(<WebchatPage />);
+    expect(await screen.findByText("Access restricted")).toBeVisible();
+    expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Ask for support" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Visit the Fireside Project" }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByText("Privacy and your conversation"));
+    expect(
+      screen.getByRole("link", { name: "View my session data" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Delete my conversation" }),
+    ).toBeVisible();
+  },
+);
+test.each([
+  ["PAUSED", 503],
+  ["BLOCKED", 403],
+])(
+  "handles anonymous %s without pretending to connect or offering unavailable privacy access",
+  async (code, status) => {
+    fetchMock.mockResolvedValue(
+      response({ code, error: "Restricted network" }, status as number),
+    );
+    render(<WebchatPage />);
+    expect(await screen.findByText("Restricted network")).toBeVisible();
+    expect(
+      screen.queryByText("Connecting to TripSit…"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("What should we call you?"),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Privacy and your conversation"));
+    expect(
+      screen.queryByRole("button", { name: "Delete my conversation" }),
+    ).not.toBeInTheDocument();
+  },
 );
 
-test("mounts the configured chat widget alongside navigation and footer links", () => {
-  render(<WebchatPage />);
-  const widget = screen.getByRole("region", { name: "Chat widget" });
-  expect(widget).toHaveAttribute("data-server", "960606557622657026");
-  expect(widget).toHaveAttribute("data-channel", "1052634176161054782");
-  expect(screen.getByRole("navigation", { name: "Main" })).toBeVisible();
-  expect(
-    screen.getByRole("link", { name: "TripBot privacy policy" }),
-  ).toBeVisible();
+test("recovers an anonymous paused visitor when webchat resumes", async () => {
+  jest.useFakeTimers();
+  try {
+    fetchMock.mockResolvedValue(
+      response({ code: "PAUSED", error: "Paused" }, 503),
+    );
+    render(<WebchatPage />);
+    await act(async () => {});
+    expect(screen.getByText("Paused")).toBeVisible();
+    fetchMock
+      .mockResolvedValueOnce(response({}, 401))
+      .mockResolvedValue(response(state()));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(30000);
+    });
+    expect(screen.getByLabelText("What should we call you?")).toBeVisible();
+    expect(fetchMock.mock.calls.at(-1)[1].method).toBe("POST");
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("receives live SSE state without an extra message poll, and closes the stream on unmount", async () => {
+  let listener: (event: { data: string }) => void = () => {};
+  const close = jest.fn();
+  class Stream {
+    onerror: (() => void) | null = null;
+    addEventListener(_name: string, callback: typeof listener) {
+      listener = callback;
+    }
+    close = close;
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    const view = render(<WebchatPage />);
+    await screen.findByLabelText("Your message");
+    const calls = fetchMock.mock.calls.length;
+    act(() =>
+      listener({
+        data: JSON.stringify(
+          state("OWNED", [
+            {
+              id: "live",
+              author: "Helper",
+              text: "Live reply",
+              at: new Date().toISOString(),
+              guest: false,
+            },
+          ]),
+        ),
+      }),
+    );
+    expect(await screen.findByText("Live reply")).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
+    view.unmount();
+    expect(close).toHaveBeenCalled();
+  } finally {
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
+  }
+});
+
+test("falls back to an authenticated state refresh when SSE disconnects", async () => {
+  let disconnect = () => {};
+  const close = jest.fn();
+  class Stream {
+    onerror: (() => void) | null = null;
+    constructor() {
+      disconnect = () => this.onerror?.();
+    }
+    addEventListener() {}
+    close = close;
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    render(<WebchatPage />);
+    await screen.findByLabelText("Your message");
+    fetchMock.mockResolvedValue(
+      response({
+        status: "BLOCKED",
+        notice: "Network blocked",
+        displayName: "Ally",
+        messages: [],
+      }),
+    );
+    act(() => disconnect());
+    expect(await screen.findByText("Network blocked")).toBeVisible();
+    expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
+    expect(close).toHaveBeenCalled();
+  } finally {
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
+  }
+});
+
+test("reopens a stream after a fatal connection error while polling remains available", async () => {
+  jest.useFakeTimers();
+  let disconnect = () => {};
+  const opened = jest.fn();
+  const closed = jest.fn();
+  class Stream {
+    static readonly CLOSED = 2;
+    readyState = 1;
+    onerror: (() => void) | null = null;
+    constructor() {
+      opened();
+      disconnect = () => {
+        this.readyState = 2;
+        this.onerror?.();
+      };
+    }
+    addEventListener() {}
+    close = closed;
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    const view = render(<WebchatPage />);
+    await act(async () => {});
+    expect(opened).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      disconnect();
+    });
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10000);
+    });
+    expect(opened).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledTimes(1);
+    view.unmount();
+  } finally {
+    jest.useRealTimers();
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
+  }
+});
+
+test("does not let an older in-flight poll replace a newer streamed reply", async () => {
+  jest.useFakeTimers();
+  let listener: (event: { data: string }) => void = () => {};
+  class Stream {
+    onerror = null;
+    addEventListener(_event: string, callback: typeof listener) {
+      listener = callback;
+    }
+    close() {}
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    const view = render(<WebchatPage />);
+    await act(async () => {});
+    let finish: (value: object) => void = () => {};
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    act(() =>
+      listener({
+        data: JSON.stringify(
+          state("OPEN", [
+            {
+              id: "new",
+              author: "Helper",
+              text: "Newest reply",
+              at: new Date().toISOString(),
+              guest: false,
+            },
+          ]),
+        ),
+      }),
+    );
+    await act(async () => {
+      finish(response(state("OPEN")));
+    });
+    expect(screen.getByText("Newest reply")).toBeVisible();
+    view.unmount();
+  } finally {
+    jest.useRealTimers();
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
+  }
 });

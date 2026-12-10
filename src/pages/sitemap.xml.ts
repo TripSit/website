@@ -8,7 +8,7 @@ import {
 } from "../components/comboChart/translations";
 import { indexedPairPaths } from "../components/comboChecker/comboLinks";
 
-// Pages for search engines. /appeal is left out because it only works after a login.
+// Searchable pages exclude the account-specific appeal and guest chat flows.
 const PAGES = [
   "/",
   "/factsheets",
@@ -26,7 +26,6 @@ const PAGES = [
     .map((language) => chartPath(language)),
   // Combination pages that have an explanation; the rest are marked noindex.
   ...indexedPairPaths(),
-  "/webchat",
   "/reflect",
   "/reflect/privacy",
   "/reflect/terms",

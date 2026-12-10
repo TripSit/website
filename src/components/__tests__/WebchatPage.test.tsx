@@ -171,6 +171,22 @@ test("asks the visitor to check delivery when TripBot doesn't answer a send", as
   ).toBeEnabled();
   expect(screen.getByLabelText("Your message")).toHaveAttribute("readonly");
 });
+test("lets the visitor keep talking after a volunteer marks the chat resolved", async () => {
+  fetchMock.mockResolvedValue(
+    response({ ...state("RESOLVED"), writable: true }),
+  );
+  render(<WebchatPage />);
+  expect(
+    await screen.findByRole("heading", {
+      name: "A volunteer marked this resolved",
+    }),
+  ).toBeVisible();
+  expect(screen.getByLabelText("Your message")).toBeVisible();
+  expect(screen.getByRole("button", { name: "I’m good now!" })).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Start a new conversation" }),
+  ).toBeNull();
+});
 test("resolution disables the composer", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);

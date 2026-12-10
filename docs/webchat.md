@@ -39,8 +39,12 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
   message that did arrive. When TripBot answers that nothing was posted
   (`NOT_SENT`, a closed chat, a rate limit or another 4xx), the message stays in
   the box to change or send again.
-- The visitor can resolve the request. Staff resolution/revocation also stops
-  browser sending. Disconnecting alone does not close the request.
+- The visitor ends the conversation with “I’m good now!”. As for Discord
+  members, a volunteer marking it resolved leaves it open until then: the page
+  follows TripBot's `writable` flag, and falls back to treating only open and
+  owned conversations as writable when TripBot doesn't send it. Staff
+  revocation and archiving also stop browser sending. Disconnecting alone does
+  not close the request.
 - Privacy details expose session inspection and explicit conversation deletion,
   with confirmation. Staff coordination threads are never sent to the browser.
 

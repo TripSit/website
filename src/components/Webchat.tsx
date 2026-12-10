@@ -18,6 +18,8 @@ type ChatState = {
   displayName: string | null;
   messages: ChatMessage[];
   intake?: { triage: string; intro: string } | null;
+  // Whether the guest can send messages. Older TripBot versions leave it out (see canWrite).
+  writable?: boolean;
 };
 class ChatError extends Error {
   constructor(
@@ -73,7 +75,7 @@ const statusText: Record<string, string> = {
   FAILED: "We couldn’t open your conversation",
   OPEN: "Waiting for a volunteer",
   OWNED: "A volunteer is helping",
-  RESOLVED: "Conversation resolved",
+  RESOLVED: "A volunteer marked this resolved",
   CLOSED: "Conversation ended",
   ARCHIVED: "Conversation archived",
   DELETED: "Conversation deleted",
@@ -156,6 +158,9 @@ async function loadChatState(
   }
 }
 
+// A volunteer's "resolved" leaves the chat open until the guest ends it, where TripBot says so.
+const canWrite = (chat: ChatState | null): boolean =>
+  chat !== null && (chat.writable ?? active.has(chat.status));
 const inConversation = (chat: ChatState | null): chat is ChatState =>
   chat !== null && chat.status !== "NEW";
 
@@ -475,7 +480,7 @@ export default function Webchat() {
   }
   async function send(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !chat || !active.has(chat.status)) return;
+    if (busy || !canWrite(chat)) return;
     const message = pending ?? {
       requestId: crypto.randomUUID(),
       text: draft.trim(),
@@ -574,7 +579,7 @@ export default function Webchat() {
       setBusy(false);
     }
   }
-  const writable = chat && active.has(chat.status);
+  const writable = canWrite(chat);
   const connectionText = connectionLabel(chat?.status, connected);
   let sendLabel = "Send message";
   if (pending) sendLabel = "Check delivery";
@@ -808,24 +813,25 @@ export default function Webchat() {
               </div>
             </div>
           )}
-          {["EXPIRED", "ARCHIVED", "CLOSED", "RESOLVED"].includes(
-            chat.status,
-          ) && (
-            <div>
-              <p>
-                {chat.status === "EXPIRED"
-                  ? "This conversation is no longer available. You can start a new request using your saved name."
-                  : "This conversation is read-only. Start a new request with fresh substance details and a new question."}
-              </p>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void restartConversation()}
-              >
-                {busy ? "Starting…" : "Start a new conversation"}
-              </button>
-            </div>
-          )}
+          {!writable &&
+            ["EXPIRED", "ARCHIVED", "CLOSED", "RESOLVED"].includes(
+              chat.status,
+            ) && (
+              <div>
+                <p>
+                  {chat.status === "EXPIRED"
+                    ? "This conversation is no longer available. You can start a new request using your saved name."
+                    : "This conversation is read-only. Start a new request with fresh substance details and a new question."}
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void restartConversation()}
+                >
+                  {busy ? "Starting…" : "Start a new conversation"}
+                </button>
+              </div>
+            )}
           <div
             ref={log}
             className={styles.messages}

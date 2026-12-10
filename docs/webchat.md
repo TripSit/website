@@ -33,7 +33,11 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
 - Refresh resumes the conversation using an HttpOnly cookie. Names do not recover
   or authorize sessions. Clearing cookies loses access.
 - The page polls every five seconds with backoff, displaying the latest 100
-  messages as escaped plain text. Attachments have a text placeholder.
+  messages as escaped plain text. Attachments have a text placeholder. Web
+  addresses in volunteers' messages become links that open in a new tab without
+  a referrer; nothing else is rendered as markup. Messages from earlier days
+  show their date. Replies that arrive while the tab is hidden are counted in
+  its title, and returning to the tab checks for news at once.
 - Pending sends retain their request ID. Uncertain delivery is shown explicitly;
   checking delivery never blindly posts another copy, and TripBot finds a
   message that did arrive. When TripBot answers that nothing was posted

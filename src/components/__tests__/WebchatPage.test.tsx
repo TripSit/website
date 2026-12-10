@@ -951,3 +951,101 @@ test("withdrawing optional context clears the saved count", async () => {
   expect(choice).not.toBeChecked();
   expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
 });
+
+test("links volunteers' web addresses safely and dates older messages", async () => {
+  fetchMock.mockResolvedValue(
+    response(
+      state("OWNED", [
+        {
+          id: "1",
+          author: "Volunteer",
+          text: "Read https://wiki.tripsit.me/wiki/Sertraline_(Zoloft). Or javascript:alert(1)",
+          at: "2020-01-02T12:00:00Z",
+          guest: false,
+        },
+        {
+          id: "2",
+          author: "Ally",
+          text: "My link https://example.com stays text",
+          at: new Date().toISOString(),
+          guest: true,
+        },
+      ]),
+    ),
+  );
+  render(<WebchatPage />);
+  const log = await screen.findByRole("log");
+  const links = within(log).getAllByRole("link");
+  expect(links).toHaveLength(1);
+  expect(links[0]).toHaveAttribute(
+    "href",
+    "https://wiki.tripsit.me/wiki/Sertraline_(Zoloft)",
+  );
+  expect(links[0]).toHaveAttribute("target", "_blank");
+  expect(links[0]).toHaveAttribute("rel", "noopener noreferrer");
+  expect(within(log).getByText(/Or javascript:alert\(1\)/)).toBeVisible();
+  const [older, today] = within(log).getAllByRole("time" as never);
+  expect(older).toHaveTextContent(/Jan/);
+  expect(today).not.toHaveTextContent(
+    /Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/,
+  );
+  expect(today).toHaveTextContent(/\d:\d\d/);
+});
+
+test("counts replies in the tab title while it is hidden, and checks at once on return", async () => {
+  let listener: (event: { data: string }) => void = () => {};
+  class Stream {
+    onerror = null;
+    addEventListener(_event: string, callback: typeof listener) {
+      listener = callback;
+    }
+    close() {}
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  let hidden = false;
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    get: () => hidden,
+  });
+  document.title = "Live Chat - TripSit";
+  const reply = (id: string) => ({
+    id,
+    author: "Helper",
+    text: `Reply ${id}`,
+    at: new Date().toISOString(),
+    guest: false,
+  });
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN", [reply("1")])));
+    render(<WebchatPage />);
+    await screen.findByText("Reply 1");
+    hidden = true;
+    act(() =>
+      listener({
+        data: JSON.stringify(
+          state("OPEN", [reply("1"), reply("2"), reply("3")]),
+        ),
+      }),
+    );
+    expect(document.title).toBe("(2) Live Chat - TripSit");
+    const calls = fetchMock.mock.calls.length;
+    hidden = false;
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(document.title).toBe("Live Chat - TripSit");
+    await waitFor(() => expect(fetchMock.mock.calls).toHaveLength(calls + 1));
+  } finally {
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => false,
+    });
+  }
+});

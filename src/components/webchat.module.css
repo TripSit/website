@@ -416,3 +416,8 @@
   margin-top: 16px;
   border: 1px solid var(--chat-line);
 }
+.message a {
+  color: var(--chat-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

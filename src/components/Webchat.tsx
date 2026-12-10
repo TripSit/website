@@ -1,4 +1,11 @@
-import { SubmitEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  ReactNode,
+  SubmitEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import styles from "./webchat.module.css";
 import ThemeSwitch from "./ThemeSwitch";
@@ -158,6 +165,96 @@ async function loadChatState(
   }
 }
 
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+// Today's messages show the time; older ones also show the day.
+function sentAt(at: string): string {
+  const date = new Date(at);
+  const options: Intl.DateTimeFormatOptions = {
+    hour: "numeric",
+    minute: "2-digit",
+  };
+  if (!sameDay(date, new Date())) {
+    options.month = "short";
+    options.day = "numeric";
+  }
+  return date.toLocaleString([], options);
+}
+
+// Not URL.canParse, which older phones' browsers lack.
+function isWebAddress(text: string): boolean {
+  try {
+    return new URL(text).host !== "";
+  } catch {
+    return false;
+  }
+}
+const trailing = new Set([".", ",", "!", "?", ";", ":", "'", '"', ")", "]"]);
+// Web links in volunteers' messages become links that open in a new tab, without telling the
+// linked site where the visitor came from. Everything else stays text.
+function withLinks(text: string): ReactNode[] {
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s<>]+/g)) {
+    let url = match[0];
+    while (
+      url.length &&
+      trailing.has(url[url.length - 1]) &&
+      !(url.endsWith(")") && url.includes("("))
+    )
+      url = url.slice(0, -1);
+    if (isWebAddress(url)) {
+      parts.push(
+        text.slice(last, match.index),
+        <a
+          key={match.index}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {url}
+        </a>,
+      );
+      last = match.index + url.length;
+    }
+  }
+  parts.push(text.slice(last));
+  return parts;
+}
+
+// Replies that arrive while the tab is hidden are counted in its title until the visitor comes back.
+function useUnreadTitle() {
+  const known = useRef<Set<string> | null>(null);
+  const unread = useRef(0);
+  const plainTitle = useRef("");
+  useEffect(() => {
+    const restore = () => {
+      if (!unread.current) return;
+      document.title = plainTitle.current;
+      unread.current = 0;
+    };
+    const comeBack = () => {
+      if (!document.hidden) restore();
+    };
+    document.addEventListener("visibilitychange", comeBack);
+    return () => {
+      document.removeEventListener("visibilitychange", comeBack);
+      restore();
+    };
+  }, []);
+  return useCallback((messages: ChatMessage[]) => {
+    const seen = known.current;
+    known.current = new Set(messages.map((message) => message.id));
+    if (!seen || !document.hidden) return;
+    const fresh = messages.filter(
+      (message) => !message.guest && !seen.has(message.id),
+    ).length;
+    if (!fresh) return;
+    if (!unread.current) plainTitle.current = document.title;
+    unread.current += fresh;
+    document.title = `(${unread.current}) ${plainTitle.current}`;
+  }, []);
+}
+
 // A volunteer's "resolved" leaves the chat open until the guest ends it, where TripBot says so.
 const canWrite = (chat: ChatState | null): boolean =>
   chat !== null && (chat.writable ?? active.has(chat.status));
@@ -242,24 +339,29 @@ export default function Webchat() {
   const availability = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
-  const acceptState = useCallback((state: ChatState) => {
-    if (!deleted.current) {
-      loaded.current = true;
-      // TripBot can't open a conversation right now; one already open keeps working.
-      if (state.status === "UNAVAILABLE") {
-        backupShown.current = true;
-        setBackup(backupReason.unavailable);
+  const noteMessages = useUnreadTitle();
+  const acceptState = useCallback(
+    (state: ChatState) => {
+      if (!deleted.current) {
+        loaded.current = true;
+        noteMessages(state.messages);
+        // TripBot can't open a conversation right now; one already open keeps working.
+        if (state.status === "UNAVAILABLE") {
+          backupShown.current = true;
+          setBackup(backupReason.unavailable);
+        }
+        availability.current = false;
+        setChat(state);
+        setRequestCount(contextEnabled.current ? readRequestCount() : 0);
+        setConnected(true);
+        if (state.displayName) {
+          setDisplayName(state.displayName);
+          rememberDisplayName(state.displayName);
+        }
       }
-      availability.current = false;
-      setChat(state);
-      setRequestCount(contextEnabled.current ? readRequestCount() : 0);
-      setConnected(true);
-      if (state.displayName) {
-        setDisplayName(state.displayName);
-        rememberDisplayName(state.displayName);
-      }
-    }
-  }, []);
+    },
+    [noteMessages],
+  );
 
   const streamConnected = useRef(false);
   const streamRevision = useRef(0);
@@ -359,8 +461,11 @@ export default function Webchat() {
       delay = Math.min(delay * 2, 30000);
       return true;
     };
+    let polling = false;
+    let stopped = false;
     const poll = async (initial = false) => {
       if (deleted.current || backupShown.current) return;
+      polling = true;
       try {
         const revision = streamRevision.current;
         const state = await loadChatState(
@@ -372,20 +477,29 @@ export default function Webchat() {
         pollFailures.current = 0;
         setUnreachable(false);
         delay = streamConnected.current ? 30000 : 5000;
-        if (["DELETED", "EXPIRED"].includes(state.status)) return;
+        stopped = ["DELETED", "EXPIRED"].includes(state.status);
       } catch (failure) {
-        if (!onPollFailure(failure, initial)) return;
+        stopped = !onPollFailure(failure, initial);
       }
-      if (!cancelled) timer = setTimeout(schedulePoll, delay);
+      polling = false;
+      if (!stopped && !cancelled) timer = setTimeout(schedulePoll, delay);
     };
     function schedulePoll() {
       if (document.hidden) timer = setTimeout(poll, 30000);
       else void poll();
     }
+    // Coming back to the tab checks at once instead of waiting out a hidden tab's slower checks.
+    const checkNow = () => {
+      if (document.hidden || polling || stopped || cancelled) return;
+      clearTimeout(timer);
+      void poll();
+    };
+    document.addEventListener("visibilitychange", checkNow);
     void poll(true);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkNow);
     };
   }, [acceptState, retry, showBackup]);
 
@@ -872,14 +986,9 @@ export default function Webchat() {
                       ? `${chat.displayName} (you)`
                       : message.author}
                   </strong>
-                  <time dateTime={message.at}>
-                    {new Date(message.at).toLocaleTimeString([], {
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}
-                  </time>
+                  <time dateTime={message.at}>{sentAt(message.at)}</time>
                 </div>
-                <p>{message.text}</p>
+                <p>{message.guest ? message.text : withLinks(message.text)}</p>
               </article>
             ))}
           </div>

@@ -1,6 +1,7 @@
 import { SubmitEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import styles from "./webchat.module.css";
+import ThemeSwitch from "./ThemeSwitch";
 
 type ChatMessage = {
   id: string;
@@ -371,7 +372,9 @@ export default function Webchat() {
     setBusy(true);
     setError("");
     try {
-      acceptState(await api<ChatState>("/session", "POST", { restart: true }));
+      const state = await api<ChatState>("/session", "POST", { restart: true });
+      streamRevision.current += 1;
+      acceptState(state);
       setDraft("");
       setPending(null);
       setRetry((value) => value + 1);
@@ -433,7 +436,10 @@ export default function Webchat() {
           </h1>
           <p>One conversation with our volunteer support team.</p>
         </div>
-        <output className={styles.connection}>{connectionText}</output>
+        <div className={styles.headerControls}>
+          <output className={styles.connection}>{connectionText}</output>
+          <ThemeSwitch className={styles.themeSwitch} />
+        </div>
       </header>
       <aside className={styles.notice} aria-label="Before we talk">
         <p>
@@ -600,11 +606,12 @@ export default function Webchat() {
               help. Don’t submit the request again.
             </p>
           )}
-          {chat.status === "EXPIRED" && (
+          {["EXPIRED", "ARCHIVED"].includes(chat.status) && (
             <div>
               <p>
-                This conversation is no longer available. You can start a new
-                request using your saved name.
+                {chat.status === "ARCHIVED"
+                  ? "This conversation is archived and read-only. Start a new request with fresh substance details and a new question."
+                  : "This conversation is no longer available. You can start a new request using your saved name."}
               </p>
               <button
                 type="button"

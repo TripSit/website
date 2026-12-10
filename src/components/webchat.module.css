@@ -380,3 +380,27 @@
   padding: 0;
   accent-color: var(--chat-accent);
 }
+
+.headerControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.headerControls .connection {
+  padding-top: 0;
+}
+.shell .themeSwitch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  min-width: 44px;
+  background: transparent;
+  color: var(--chat-muted);
+  font-size: 20px;
+}
+.shell .themeSwitch:hover:not(:disabled) {
+  background: var(--chat-hover);
+  color: var(--chat-ink);
+}

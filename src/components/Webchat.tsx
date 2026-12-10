@@ -155,6 +155,57 @@ export default function Webchat() {
     }
   }, []);
 
+  const streamConnected = useRef(false);
+  const streamRevision = useRef(0);
+  const [streamAttempt, setStreamAttempt] = useState(0);
+  const streamEligible = Boolean(
+    chat &&
+    ["OPEN", "OWNED", "CLOSED", "RESOLVED", "ARCHIVED"].includes(chat.status),
+  );
+  useEffect(() => {
+    if (
+      !streamEligible ||
+      deleted.current ||
+      typeof EventSource === "undefined"
+    )
+      return;
+    const source = new EventSource(`${base}/events`);
+    let reconnect: ReturnType<typeof setTimeout> | undefined;
+    source.addEventListener("state", (event) => {
+      try {
+        const state = JSON.parse(
+          (event as MessageEvent<string>).data,
+        ) as ChatState;
+        if (
+          !state ||
+          typeof state.status !== "string" ||
+          !Array.isArray(state.messages)
+        )
+          return;
+        streamRevision.current += 1;
+        streamConnected.current = true;
+        acceptState(state);
+      } catch {
+        /* A malformed event cannot replace the current conversation. */
+      }
+    });
+    source.onerror = () => {
+      streamConnected.current = false;
+      if (!deleted.current) setRetry((value) => value + 1);
+      if (source.readyState === EventSource.CLOSED && !reconnect)
+        reconnect = setTimeout(
+          () => setStreamAttempt((value) => value + 1),
+          10000,
+        );
+    };
+    return () => {
+      streamConnected.current = false;
+      clearTimeout(reconnect);
+      source.onerror = null;
+      source.close();
+    };
+  }, [acceptState, streamEligible, streamAttempt]);
+
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
@@ -198,10 +249,11 @@ export default function Webchat() {
     const poll = async (initial = false) => {
       if (deleted.current) return;
       try {
+        const revision = streamRevision.current;
         const state = await loadChatState(initial || availability.current);
         if (cancelled || deleted.current) return;
-        acceptState(state);
-        delay = 5000;
+        if (revision === streamRevision.current) acceptState(state);
+        delay = streamConnected.current ? 30000 : 5000;
         if (["DELETED", "EXPIRED"].includes(state.status)) return;
       } catch (failure) {
         if (!onPollFailure(failure, initial)) return;
@@ -493,9 +545,8 @@ export default function Webchat() {
             disabled={busy}
           />
           <p className={styles.hint}>
-            Your chosen name and messages are shared with the support team in a
-            private Discord thread. You don’t need a Discord account. Keep this
-            browser open to return to the conversation.
+            Your name and messages are shared with TripSit volunteers in a
+            private Discord thread.
           </p>
           <label className={styles.contextOption}>
             <input
@@ -504,13 +555,8 @@ export default function Webchat() {
               onChange={(event) => setShareContext(event.target.checked)}
               disabled={busy}
             />
-            Share request #{Math.min(requestCount + 1, maxRequestCount)} from
-            this browser and my local time with volunteers (optional)
+            Share my local time and browser request count (optional)
           </label>
-          <p className={styles.hint}>
-            This browser keeps a resettable request count. Shared context uses
-            your device’s time setting and isn’t a verified user history.
-          </p>
           <button type="submit" disabled={busy || !connected}>
             {busy ? "Opening your chat…" : "Ask for support"}
           </button>
@@ -676,9 +722,11 @@ export default function Webchat() {
           <p>
             Requests recorded in this browser: {requestCount}. You can reset
             this count here; deleting your conversation also clears the saved
-            name and count. Sharing the count and local time is optional.
-            Clearing the count does not change previous Discord intakes, which
-            follow the conversation deletion schedule.
+            name and count. Sharing the count and local time is optional. The
+            count is resettable browser history, not verified user history;
+            local time uses your device setting. Clearing the count does not
+            change previous Discord intakes, which follow the conversation
+            deletion schedule.
           </p>
           <p>
             To protect volunteers from abuse, TripBot stores a keyed network

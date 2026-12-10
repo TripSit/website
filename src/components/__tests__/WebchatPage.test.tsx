@@ -320,7 +320,9 @@ test("counts confirmed requests locally and shares context only when selected", 
       screen.getByLabelText("What’s going on? Give us the details!"),
       { target: { value: "Help" } },
     );
-    const share = screen.getByRole("checkbox", { name: /Share request #4/ });
+    const share = screen.getByRole("checkbox", {
+      name: /Share my local time and browser request count/,
+    });
     expect(share).not.toBeChecked();
     fireEvent.click(share);
     fetchMock.mockResolvedValueOnce(response(state("OPEN")));
@@ -442,5 +444,194 @@ test("recovers an anonymous paused visitor when webchat resumes", async () => {
     expect(fetchMock.mock.calls.at(-1)[1].method).toBe("POST");
   } finally {
     jest.useRealTimers();
+  }
+});
+
+test("receives live SSE state without an extra message poll, and closes the stream on unmount", async () => {
+  let listener: (event: { data: string }) => void = () => {};
+  const close = jest.fn();
+  class Stream {
+    onerror: (() => void) | null = null;
+    addEventListener(_name: string, callback: typeof listener) {
+      listener = callback;
+    }
+    close = close;
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    const view = render(<WebchatPage />);
+    await screen.findByLabelText("Your message");
+    const calls = fetchMock.mock.calls.length;
+    act(() =>
+      listener({
+        data: JSON.stringify(
+          state("OWNED", [
+            {
+              id: "live",
+              author: "Helper",
+              text: "Live reply",
+              at: new Date().toISOString(),
+              guest: false,
+            },
+          ]),
+        ),
+      }),
+    );
+    expect(await screen.findByText("Live reply")).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
+    view.unmount();
+    expect(close).toHaveBeenCalled();
+  } finally {
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
+  }
+});
+
+test("falls back to an authenticated state refresh when SSE disconnects", async () => {
+  let disconnect = () => {};
+  const close = jest.fn();
+  class Stream {
+    onerror: (() => void) | null = null;
+    constructor() {
+      disconnect = () => this.onerror?.();
+    }
+    addEventListener() {}
+    close = close;
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    render(<WebchatPage />);
+    await screen.findByLabelText("Your message");
+    fetchMock.mockResolvedValue(
+      response({
+        status: "BLOCKED",
+        notice: "Network blocked",
+        displayName: "Ally",
+        messages: [],
+      }),
+    );
+    act(() => disconnect());
+    expect(await screen.findByText("Network blocked")).toBeVisible();
+    expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
+    expect(close).toHaveBeenCalled();
+  } finally {
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
+  }
+});
+
+test("reopens a stream after a fatal connection error while polling remains available", async () => {
+  jest.useFakeTimers();
+  let disconnect = () => {};
+  const opened = jest.fn();
+  const closed = jest.fn();
+  class Stream {
+    static readonly CLOSED = 2;
+    readyState = 1;
+    onerror: (() => void) | null = null;
+    constructor() {
+      opened();
+      disconnect = () => {
+        this.readyState = 2;
+        this.onerror?.();
+      };
+    }
+    addEventListener() {}
+    close = closed;
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    const view = render(<WebchatPage />);
+    await act(async () => {});
+    expect(opened).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      disconnect();
+    });
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(1);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10000);
+    });
+    expect(opened).toHaveBeenCalledTimes(2);
+    expect(closed).toHaveBeenCalledTimes(1);
+    view.unmount();
+  } finally {
+    jest.useRealTimers();
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
+  }
+});
+
+test("does not let an older in-flight poll replace a newer streamed reply", async () => {
+  jest.useFakeTimers();
+  let listener: (event: { data: string }) => void = () => {};
+  class Stream {
+    onerror = null;
+    addEventListener(_event: string, callback: typeof listener) {
+      listener = callback;
+    }
+    close() {}
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    const view = render(<WebchatPage />);
+    await act(async () => {});
+    let finish: (value: object) => void = () => {};
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    act(() =>
+      listener({
+        data: JSON.stringify(
+          state("OPEN", [
+            {
+              id: "new",
+              author: "Helper",
+              text: "Newest reply",
+              at: new Date().toISOString(),
+              guest: false,
+            },
+          ]),
+        ),
+      }),
+    );
+    await act(async () => {
+      finish(response(state("OPEN")));
+    });
+    expect(screen.getByText("Newest reply")).toBeVisible();
+    view.unmount();
+  } finally {
+    jest.useRealTimers();
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
   }
 });

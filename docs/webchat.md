@@ -92,3 +92,9 @@ request counter. The UI displays paused/blocked states and alternative support r
 cookie-owned privacy access and conversation deletion remain available. Both new-intake and full guest-messaging
 pause modes are durable. See the TripBot guest-webchat operations documentation for moderator commands and the
 required stable `WEBCHAT_ABUSE_SECRET`, migration, and trusted-proxy deployment checks.
+
+Live replies use an authenticated EventSource connection to TripBot's `/events` endpoint. The API pushes refreshed
+conversation state on Discord changes, rechecks access, and sends heartbeats. EventSource reconnects automatically;
+HTTP polling remains as a fallback, with a slower maintenance resync during healthy streaming. Message submission
+still uses the existing idempotent POST endpoint. Streams and subscriptions are bounded and cleared on disconnect.
+The intake keeps a concise Discord-sharing disclosure and optional context checkbox; storage details stay in Privacy.

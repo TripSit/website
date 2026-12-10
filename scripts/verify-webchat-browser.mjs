@@ -130,6 +130,29 @@ try {
       .click(),
   );
   await page.waitForFunction(() => !document.querySelector("#chat-message"));
+  for (const status of ["PAUSED", "BLOCKED"]) {
+    state.status = status;
+    state.messages = [];
+    state.intake = null;
+    state.notice = "Webchat availability test";
+    state.privacyAvailable = true;
+    await page.reload({ waitUntil: "networkidle0" });
+    await page.waitForFunction(() =>
+      document.body.textContent.includes("Webchat availability test"),
+    );
+    assert.equal(await page.$("#chat-message"), null);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
+    assert.ok(await page.$('a[href="https://firesideproject.org/"]'));
+    await page.screenshot({
+      path: `${directory}/${status.toLowerCase()}-320.png`,
+      fullPage: true,
+    });
+  }
   assert.deepEqual(errors, []);
   console.log(
     `PASS: intake, conversation, send, and resolve; no horizontal overflow at 320–1440px. Screenshots: ${directory}`,

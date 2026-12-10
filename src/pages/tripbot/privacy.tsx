@@ -355,6 +355,22 @@ export default function PrivacyPage() {
         subject to cleanup delays described above.
       </p>
 
+      <p>
+        For webchat abuse prevention, TripBot stores a keyed network hash with
+        the session (an IPv4 address or IPv6 /64 represented by a pseudonymous
+        hash, rather than a raw IP address in the moderation database).
+        Moderators can block that network. Active bans retain the hash,
+        moderator Discord ID, and creation time until a moderator removes the
+        ban, including after conversation deletion or browser storage clearing.
+        A moderator’s profile deletion anonymizes their attribution without
+        removing the ban or pause setting. Session network bindings follow
+        normal guest cleanup. Shared networks may affect other visitors. Privacy
+        access and conversation deletion remain available during bans and
+        pauses. Contact{" "}
+        <a href="mailto:discord@tripsit.me">discord@tripsit.me</a> about a
+        block, or use the privacy contact below for data requests.
+      </p>
+
       <h3 id="Security">Security incidents</h3>
       <p>
         If we learn that someone has accessed TripBot&apos;s data without

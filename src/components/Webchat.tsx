@@ -11,6 +11,8 @@ type ChatMessage = {
 };
 type ChatState = {
   status: string;
+  notice?: string;
+  privacyAvailable?: boolean;
   displayName: string | null;
   messages: ChatMessage[];
   intake?: { triage: string; intro: string } | null;
@@ -19,6 +21,7 @@ class ChatError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
   }
@@ -73,6 +76,8 @@ const statusText: Record<string, string> = {
   ARCHIVED: "Conversation archived",
   DELETED: "Conversation deleted",
   EXPIRED: "Your session has expired",
+  PAUSED: "Webchat is paused",
+  BLOCKED: "Webchat access is blocked",
 };
 async function api<T>(path: string, method = "GET", body?: object): Promise<T> {
   const response = await fetch(`${base}${path}`, {
@@ -93,6 +98,7 @@ async function api<T>(path: string, method = "GET", body?: object): Promise<T> {
       result.error ??
         result.message ??
         "Chat could not connect. Please try again.",
+      result.code,
     );
   return result;
 }
@@ -107,6 +113,16 @@ async function loadChatState(initial: boolean): Promise<ChatState> {
   }
 }
 
+function connectionLabel(
+  status: string | undefined,
+  connected: boolean,
+): string {
+  if (status === "PAUSED") return "Webchat paused";
+  if (status === "BLOCKED") return "Access blocked";
+  if (status === "EXPIRED" || status === "DELETED") return "Session ended";
+  return connected ? "Connected" : "Connecting…";
+}
+
 export default function Webchat() {
   const [chat, setChat] = useState<ChatState | null>(null);
   const [connected, setConnected] = useState(false);
@@ -114,7 +130,7 @@ export default function Webchat() {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
   const [displayName, setDisplayName] = useState(readDisplayName);
-  const [requestCount, setRequestCount] = useState(readRequestCount);
+  const [requestCount, setRequestCount] = useState(0);
   const [shareContext, setShareContext] = useState(false);
   const [pending, setPending] = useState<{
     requestId: string;
@@ -123,11 +139,14 @@ export default function Webchat() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [retry, setRetry] = useState(0);
   const deleted = useRef(false);
+  const availability = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
   const acceptState = useCallback((state: ChatState) => {
     if (!deleted.current) {
+      availability.current = false;
       setChat(state);
+      setRequestCount(readRequestCount());
       setConnected(true);
       if (state.displayName) {
         setDisplayName(state.displayName);
@@ -143,6 +162,22 @@ export default function Webchat() {
     const onPollFailure = (failure: unknown, initial: boolean): boolean => {
       if (cancelled || deleted.current) return false;
       setConnected(false);
+      setRequestCount(readRequestCount());
+      if (
+        failure instanceof ChatError &&
+        ["PAUSED", "BLOCKED"].includes(failure.code ?? "")
+      ) {
+        availability.current = true;
+        setChat({
+          status: failure.code ?? "PAUSED",
+          notice: failure.message,
+          displayName: null,
+          messages: [],
+          privacyAvailable: false,
+        });
+        delay = 30000;
+        return true;
+      }
       if (failure instanceof ChatError && [401, 410].includes(failure.status)) {
         setChat({
           status: failure.status === 410 ? "DELETED" : "EXPIRED",
@@ -163,7 +198,7 @@ export default function Webchat() {
     const poll = async (initial = false) => {
       if (deleted.current) return;
       try {
-        const state = await loadChatState(initial);
+        const state = await loadChatState(initial || availability.current);
         if (cancelled || deleted.current) return;
         acceptState(state);
         delay = 5000;
@@ -327,9 +362,7 @@ export default function Webchat() {
     }
   }
   const writable = chat && active.has(chat.status);
-  let connectionText = connected ? "Connected" : "Connecting…";
-  if (chat && ["EXPIRED", "DELETED"].includes(chat.status))
-    connectionText = "Session ended";
+  const connectionText = connectionLabel(chat?.status, connected);
   let sendLabel = "Send message";
   if (pending) sendLabel = "Check delivery";
   if (busy) sendLabel = "Sending…";
@@ -370,6 +403,11 @@ export default function Webchat() {
           {error}
         </div>
       )}
+      {chat?.notice && (
+        <output className={styles.notice} aria-label="Webchat availability">
+          {chat.notice}
+        </output>
+      )}
       {!chat && (
         <div className={styles.loading}>
           <p>Connecting to TripSit…</p>
@@ -384,102 +422,99 @@ export default function Webchat() {
           </button>
         </div>
       )}
+      {(!chat || ["NEW", "PAUSED", "BLOCKED"].includes(chat.status)) && (
+        <aside className={styles.resources} aria-label="Other support options">
+          <h2>Other support options</h2>
+          <p>
+            Not in an emergency, but still want to talk to a mental health
+            advisor? Warm lines provide non-crisis mental health support and
+            guidance from trained volunteers.{" "}
+            <a
+              href="https://warmline.org/warmdir.html#directory"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Find a warm line
+            </a>
+          </p>
+          <p>
+            The wonderful people at the Fireside project can also help you
+            through a rough trip.{" "}
+            <a
+              href="https://firesideproject.org/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Visit the Fireside Project
+            </a>
+          </p>
+        </aside>
+      )}
       {chat?.status === "NEW" && (
-        <>
-          <aside
-            className={styles.resources}
-            aria-label="Other support options"
-          >
-            <h2>Other support options</h2>
-            <p>
-              Not in an emergency, but still want to talk to a mental health
-              advisor? Warm lines provide non-crisis mental health support and
-              guidance from trained volunteers.{" "}
-              <a
-                href="https://warmline.org/warmdir.html#directory"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Find a warm line
-              </a>
-            </p>
-            <p>
-              The wonderful people at the Fireside project can also help you
-              through a rough trip.{" "}
-              <a
-                href="https://firesideproject.org/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Visit the Fireside Project
-              </a>
-            </p>
-          </aside>
-          <form onSubmit={requestHelp} className={styles.intake}>
-            <h2>Tell us what’s going on</h2>
-            <label htmlFor="chat-name">What should we call you?</label>
+        <form onSubmit={requestHelp} className={styles.intake}>
+          <h2>Tell us what’s going on</h2>
+          <label htmlFor="chat-name">What should we call you?</label>
+          <input
+            id="chat-name"
+            name="displayName"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            aria-describedby="chat-name-help"
+            autoComplete="nickname"
+            maxLength={32}
+            required
+            disabled={busy}
+          />
+          <p id="chat-name-help" className={styles.hint}>
+            This browser remembers your name for next time. You can change it.
+          </p>
+          <label htmlFor="chat-triage">
+            What substance? How much taken? How long ago?
+          </label>
+          <input
+            id="chat-triage"
+            name="triage"
+            maxLength={120}
+            aria-describedby="triage-help"
+            disabled={busy}
+          />
+          <p id="triage-help" className={styles.hint}>
+            Leave this blank if your situation isn’t about a substance.
+          </p>
+          <label htmlFor="chat-intro">
+            What’s going on? Give us the details!
+          </label>
+          <textarea
+            id="chat-intro"
+            name="intro"
+            rows={4}
+            maxLength={1100}
+            required
+            disabled={busy}
+          />
+          <p className={styles.hint}>
+            Your chosen name and messages are shared with the support team in a
+            private Discord thread. You don’t need a Discord account. Keep this
+            browser open to return to the conversation.
+          </p>
+          <label className={styles.contextOption}>
             <input
-              id="chat-name"
-              name="displayName"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              aria-describedby="chat-name-help"
-              autoComplete="nickname"
-              maxLength={32}
-              required
+              type="checkbox"
+              checked={shareContext}
+              onChange={(event) => setShareContext(event.target.checked)}
               disabled={busy}
             />
-            <p id="chat-name-help" className={styles.hint}>
-              This browser remembers your name for next time. You can change it.
-            </p>
-            <label htmlFor="chat-triage">
-              What substance? How much taken? How long ago?
-            </label>
-            <input
-              id="chat-triage"
-              name="triage"
-              maxLength={120}
-              aria-describedby="triage-help"
-              disabled={busy}
-            />
-            <p id="triage-help" className={styles.hint}>
-              Leave this blank if your situation isn’t about a substance.
-            </p>
-            <label htmlFor="chat-intro">
-              What’s going on? Give us the details!
-            </label>
-            <textarea
-              id="chat-intro"
-              name="intro"
-              rows={4}
-              maxLength={1100}
-              required
-              disabled={busy}
-            />
-            <p className={styles.hint}>
-              Your chosen name and messages are shared with the support team in
-              a private Discord thread. You don’t need a Discord account. Keep
-              this browser open to return to the conversation.
-            </p>
-            <label className={styles.contextOption}>
-              <input
-                type="checkbox"
-                checked={shareContext}
-                onChange={(event) => setShareContext(event.target.checked)}
-                disabled={busy}
-              />
-              Share request #{Math.min(requestCount + 1, maxRequestCount)} from
-              this browser and my local time with volunteers (optional)
-            </label>
-            <p className={styles.hint}>
-              This browser keeps a resettable request count. Shared context uses
-              your device’s time setting and isn’t a verified user history.
-            </p>
-            <button type="submit" disabled={busy || !connected}>
-              {busy ? "Opening your chat…" : "Ask for support"}
-            </button>
-          </form>
-        </>
+            Share request #{Math.min(requestCount + 1, maxRequestCount)} from
+            this browser and my local time with volunteers (optional)
+          </label>
+          <p className={styles.hint}>
+            This browser keeps a resettable request count. Shared context uses
+            your device’s time setting and isn’t a verified user history.
+          </p>
+          <button type="submit" disabled={busy || !connected}>
+            {busy ? "Opening your chat…" : "Ask for support"}
+          </button>
+        </form>
       )}
       {chat && chat.status !== "NEW" && (
         <div className={styles.conversation}>
@@ -635,9 +670,7 @@ export default function Webchat() {
             or clearing your browser session removes your access. Your chosen
             name is also saved in this browser for future requests; deleting
             your conversation clears it.{" "}
-            <a href="https://wiki.tripsit.me/wiki/Privacy_Policy">
-              Privacy policy
-            </a>
+            <Link href="/tripbot/privacy#Guest_webchat">Privacy policy</Link>
             {"."}
           </p>
           <p>
@@ -646,6 +679,15 @@ export default function Webchat() {
             name and count. Sharing the count and local time is optional.
             Clearing the count does not change previous Discord intakes, which
             follow the conversation deletion schedule.
+          </p>
+          <p>
+            To protect volunteers from abuse, TripBot stores a keyed network
+            hash with your session. Moderators can block that network until they
+            remove the ban. Clearing browser storage or deleting a conversation
+            does not remove a network ban. Shared networks may affect other
+            visitors. Contact{" "}
+            <a href="mailto:discord@tripsit.me">discord@tripsit.me</a> about a
+            block.
           </p>
           <button
             type="button"
@@ -658,43 +700,46 @@ export default function Webchat() {
           >
             Reset request count
           </button>
-          {chat && !["EXPIRED", "DELETED"].includes(chat.status) && (
-            <>
-              <a href={`${base}/privacy`} target="_blank" rel="noreferrer">
-                View my session data
-              </a>
-              <button
-                className={styles.secondary}
-                type="button"
-                disabled={busy}
-                onClick={() => setConfirmDelete(true)}
-              >
-                Delete my conversation
-              </button>
-              {confirmDelete && (
-                <div className={styles.deleteConfirm}>
-                  <p>
-                    Delete your conversation and staff discussion from Discord,
-                    plus your guest session data? This cannot be undone.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void endConversation(true)}
-                  >
-                    Delete permanently
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondary}
-                    onClick={() => setConfirmDelete(false)}
-                  >
-                    Keep my conversation
-                  </button>
-                </div>
-              )}
-            </>
-          )}
+          {chat &&
+            chat.privacyAvailable !== false &&
+            !["EXPIRED", "DELETED"].includes(chat.status) && (
+              <>
+                <a href={`${base}/privacy`} target="_blank" rel="noreferrer">
+                  View my session data
+                </a>
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  Delete my conversation
+                </button>
+                {confirmDelete && (
+                  <div className={styles.deleteConfirm}>
+                    <p>
+                      Delete your conversation and staff discussion from
+                      Discord, plus your guest session data? This cannot be
+                      undone.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void endConversation(true)}
+                    >
+                      Delete permanently
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.secondary}
+                      onClick={() => setConfirmDelete(false)}
+                    >
+                      Keep my conversation
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
         </details>
       </footer>
     </section>

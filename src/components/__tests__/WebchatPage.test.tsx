@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -366,4 +367,80 @@ test("counts a confirmed request once after a lost submit response", async () =>
   fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
   await screen.findByRole("log");
   expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("1");
+});
+
+test.each(["PAUSED", "BLOCKED"])(
+  "shows %s clearly with support resources and no guest composer",
+  async (status) => {
+    fetchMock.mockResolvedValue(
+      response({
+        status,
+        displayName: "Ally",
+        messages: [],
+        notice: "Access restricted",
+        privacyAvailable: true,
+      }),
+    );
+    render(<WebchatPage />);
+    expect(await screen.findByText("Access restricted")).toBeVisible();
+    expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Ask for support" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Visit the Fireside Project" }),
+    ).toBeVisible();
+    fireEvent.click(screen.getByText("Privacy and your conversation"));
+    expect(
+      screen.getByRole("link", { name: "View my session data" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Delete my conversation" }),
+    ).toBeVisible();
+  },
+);
+test.each([
+  ["PAUSED", 503],
+  ["BLOCKED", 403],
+])(
+  "handles anonymous %s without pretending to connect or offering unavailable privacy access",
+  async (code, status) => {
+    fetchMock.mockResolvedValue(
+      response({ code, error: "Restricted network" }, status as number),
+    );
+    render(<WebchatPage />);
+    expect(await screen.findByText("Restricted network")).toBeVisible();
+    expect(
+      screen.queryByText("Connecting to TripSit…"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText("What should we call you?"),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Privacy and your conversation"));
+    expect(
+      screen.queryByRole("button", { name: "Delete my conversation" }),
+    ).not.toBeInTheDocument();
+  },
+);
+
+test("recovers an anonymous paused visitor when webchat resumes", async () => {
+  jest.useFakeTimers();
+  try {
+    fetchMock.mockResolvedValue(
+      response({ code: "PAUSED", error: "Paused" }, 503),
+    );
+    render(<WebchatPage />);
+    await act(async () => {});
+    expect(screen.getByText("Paused")).toBeVisible();
+    fetchMock
+      .mockResolvedValueOnce(response({}, 401))
+      .mockResolvedValue(response(state()));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(30000);
+    });
+    expect(screen.getByLabelText("What should we call you?")).toBeVisible();
+    expect(fetchMock.mock.calls.at(-1)[1].method).toBe("POST");
+  } finally {
+    jest.useRealTimers();
+  }
 });

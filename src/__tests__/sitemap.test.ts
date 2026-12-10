@@ -36,6 +36,7 @@ const PAGES = [
   "/combo/chart/pl",
   "/combo/chart/ru",
   ...indexedPairPaths(),
+  "/webchat",
   "/reflect",
   "/reflect/privacy",
   "/reflect/terms",

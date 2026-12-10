@@ -6,7 +6,9 @@ TripBot's existing triage/situation questions, then see only their support threa
 The page omits the full site navigation and Discord channel list. Safety guidance
 sits above the conversation, warm-line/Fireside links appear before intake, and an
 expandable request summary keeps intake out of the message feed. WidgetBot stays as
-the backup chat (see below).
+the backup chat (see below). As with WidgetBot before, `/webchat` is in the
+sitemap and open to search engines: people search for TripSit's live chat, and
+the page holds nothing private until a visitor asks for help.
 
 TripBot owns guest sessions, private thread creation, webhook delivery, replies,
 helper controls, reminders, and retention. See the sibling repository's

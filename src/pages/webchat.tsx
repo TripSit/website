@@ -12,7 +12,6 @@ export default function Home() {
         title="Live Chat - TripSit"
         description="Talk to TripSit's volunteers in our 24/7 live chat for on-the-spot harm reduction help. We're volunteers, not medical professionals."
         path="/webchat"
-        noindex
       />
       <Webchat />
     </main>

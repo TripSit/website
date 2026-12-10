@@ -404,9 +404,9 @@ export default function Webchat() {
         </div>
       )}
       {chat?.notice && (
-        <p className={styles.notice} role="status">
+        <output className={styles.notice} aria-label="Webchat availability">
           {chat.notice}
-        </p>
+        </output>
       )}
       {!chat && (
         <div className={styles.loading}>
@@ -451,72 +451,70 @@ export default function Webchat() {
         </aside>
       )}
       {chat?.status === "NEW" && (
-        <>
-          <form onSubmit={requestHelp} className={styles.intake}>
-            <h2>Tell us what’s going on</h2>
-            <label htmlFor="chat-name">What should we call you?</label>
+        <form onSubmit={requestHelp} className={styles.intake}>
+          <h2>Tell us what’s going on</h2>
+          <label htmlFor="chat-name">What should we call you?</label>
+          <input
+            id="chat-name"
+            name="displayName"
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            aria-describedby="chat-name-help"
+            autoComplete="nickname"
+            maxLength={32}
+            required
+            disabled={busy}
+          />
+          <p id="chat-name-help" className={styles.hint}>
+            This browser remembers your name for next time. You can change it.
+          </p>
+          <label htmlFor="chat-triage">
+            What substance? How much taken? How long ago?
+          </label>
+          <input
+            id="chat-triage"
+            name="triage"
+            maxLength={120}
+            aria-describedby="triage-help"
+            disabled={busy}
+          />
+          <p id="triage-help" className={styles.hint}>
+            Leave this blank if your situation isn’t about a substance.
+          </p>
+          <label htmlFor="chat-intro">
+            What’s going on? Give us the details!
+          </label>
+          <textarea
+            id="chat-intro"
+            name="intro"
+            rows={4}
+            maxLength={1100}
+            required
+            disabled={busy}
+          />
+          <p className={styles.hint}>
+            Your chosen name and messages are shared with the support team in a
+            private Discord thread. You don’t need a Discord account. Keep this
+            browser open to return to the conversation.
+          </p>
+          <label className={styles.contextOption}>
             <input
-              id="chat-name"
-              name="displayName"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              aria-describedby="chat-name-help"
-              autoComplete="nickname"
-              maxLength={32}
-              required
+              type="checkbox"
+              checked={shareContext}
+              onChange={(event) => setShareContext(event.target.checked)}
               disabled={busy}
             />
-            <p id="chat-name-help" className={styles.hint}>
-              This browser remembers your name for next time. You can change it.
-            </p>
-            <label htmlFor="chat-triage">
-              What substance? How much taken? How long ago?
-            </label>
-            <input
-              id="chat-triage"
-              name="triage"
-              maxLength={120}
-              aria-describedby="triage-help"
-              disabled={busy}
-            />
-            <p id="triage-help" className={styles.hint}>
-              Leave this blank if your situation isn’t about a substance.
-            </p>
-            <label htmlFor="chat-intro">
-              What’s going on? Give us the details!
-            </label>
-            <textarea
-              id="chat-intro"
-              name="intro"
-              rows={4}
-              maxLength={1100}
-              required
-              disabled={busy}
-            />
-            <p className={styles.hint}>
-              Your chosen name and messages are shared with the support team in
-              a private Discord thread. You don’t need a Discord account. Keep
-              this browser open to return to the conversation.
-            </p>
-            <label className={styles.contextOption}>
-              <input
-                type="checkbox"
-                checked={shareContext}
-                onChange={(event) => setShareContext(event.target.checked)}
-                disabled={busy}
-              />
-              Share request #{Math.min(requestCount + 1, maxRequestCount)} from
-              this browser and my local time with volunteers (optional)
-            </label>
-            <p className={styles.hint}>
-              This browser keeps a resettable request count. Shared context uses
-              your device’s time setting and isn’t a verified user history.
-            </p>
-            <button type="submit" disabled={busy || !connected}>
-              {busy ? "Opening your chat…" : "Ask for support"}
-            </button>
-          </form>
-        </>
+            Share request #{Math.min(requestCount + 1, maxRequestCount)} from
+            this browser and my local time with volunteers (optional)
+          </label>
+          <p className={styles.hint}>
+            This browser keeps a resettable request count. Shared context uses
+            your device’s time setting and isn’t a verified user history.
+          </p>
+          <button type="submit" disabled={busy || !connected}>
+            {busy ? "Opening your chat…" : "Ask for support"}
+          </button>
+        </form>
       )}
       {chat && chat.status !== "NEW" && (
         <div className={styles.conversation}>

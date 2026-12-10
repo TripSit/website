@@ -60,6 +60,7 @@
   color: var(--chat-muted);
 }
 .notice {
+  display: block;
   border-left: 3px solid var(--chat-accent);
   padding: 12px 16px;
   background: var(--chat-surface);

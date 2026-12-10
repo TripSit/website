@@ -141,7 +141,12 @@ try {
       document.body.textContent.includes("Webchat availability test"),
     );
     assert.equal(await page.$("#chat-message"), null);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+    );
     assert.ok(await page.$('a[href="https://firesideproject.org/"]'));
     await page.screenshot({
       path: `${directory}/${status.toLowerCase()}-320.png`,

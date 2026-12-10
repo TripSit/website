@@ -351,11 +351,12 @@ export default function PrivacyPage() {
         opted-in requests, and share that count and your local time with
         helpers. Disabling the option or resetting the count clears it and stops
         future saving and sharing; these are browser-reported context, not
-        verified user history. Shared snapshots remain with the conversation
-        even after you reset the count. Webchat offers access and deletion
-        controls. Guest metadata and support threads follow the ticket retention
-        schedule (six days in production), subject to cleanup delays described
-        above.
+        verified user history. The saved name and local count have no automatic
+        expiry: they remain until you clear them or delete your conversation.
+        Shared snapshots remain with the conversation even after you reset the
+        count. Webchat offers access and deletion controls. Guest metadata and
+        support threads follow the ticket retention schedule (six days in
+        production), subject to cleanup delays described above.
       </p>
 
       <p>

@@ -354,8 +354,12 @@ export default function PrivacyPage() {
         verified user history. The saved name and local count have no automatic
         expiry: they remain until you clear them or delete your conversation.
         Shared snapshots remain with the conversation even after you reset the
-        count. Webchat offers access and deletion controls. Guest metadata and
-        support threads follow the ticket retention schedule (six days in
+        count. Webchat offers access and deletion controls. Deleting your
+        conversation removes the support thread, your chosen name, delivery IDs
+        and your browser&apos;s access at once; the support team&apos;s own
+        notes about it, and the session&apos;s network record, are kept for
+        moderation until the ticket retention schedule removes them. Guest
+        metadata and support threads follow that schedule (six days in
         production), subject to cleanup delays described above.
       </p>
 
@@ -368,9 +372,10 @@ export default function PrivacyPage() {
         ban, including after conversation deletion or browser storage clearing.
         A moderator’s profile deletion anonymizes their attribution without
         removing the ban or pause setting. Session network bindings follow
-        normal guest cleanup. Shared networks may affect other visitors. Privacy
-        access and conversation deletion remain available during bans and
-        pauses. Contact{" "}
+        normal guest cleanup, including after you delete a conversation, so a
+        ban remains possible until then. Shared networks may affect other
+        visitors. Privacy access and conversation deletion remain available
+        during bans and pauses. Contact{" "}
         <a href="mailto:discord@tripsit.me">discord@tripsit.me</a> about a
         block, or use the privacy contact below for data requests.
       </p>

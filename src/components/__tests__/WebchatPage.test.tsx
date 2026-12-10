@@ -439,6 +439,44 @@ test("prefills a remembered name after an expired session is explicitly restarte
   expect(screen.queryByRole("log")).not.toBeInTheDocument();
 });
 
+test("shows what TripBot stores on the page, with a copy to download", async () => {
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await screen.findByLabelText("Your message");
+  fireEvent.click(screen.getByText("Privacy and your conversation"));
+  fetchMock.mockResolvedValueOnce(
+    response({
+      displayName: "Ally",
+      startedAt: "2026-12-09T12:00:00Z",
+      expiresAt: "2026-12-15T12:00:00Z",
+      conversation: state("OPEN", [{ id: "1" }, { id: "2" }]),
+      note: "No support transcript is stored in the TripBot database.",
+      protection: { networkRecorded: true, networkBanActive: false },
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Show what’s stored" }));
+  const panel = await screen.findByRole("region", { name: "Your data" });
+  expect(within(panel).getByText("Ally")).toBeVisible();
+  expect(within(panel).getByText("2")).toBeVisible();
+  expect(within(panel).getByText("Yes")).toBeVisible();
+  expect(within(panel).getByText(/No support transcript/)).toBeVisible();
+  expect(
+    within(panel).getByRole("link", { name: "Download a copy" }),
+  ).toHaveAttribute("href", "/api/v2/webchat/privacy");
+  expect(fetchMock.mock.calls.at(-1)[0]).toBe("/api/v2/webchat/privacy");
+});
+test("says what deleting a conversation keeps before the visitor confirms", async () => {
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await screen.findByLabelText("Your message");
+  fireEvent.click(screen.getByText("Privacy and your conversation"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete my conversation" }),
+  );
+  expect(
+    screen.getByText(/support team keeps its own notes about the conversation/),
+  ).toBeVisible();
+});
 test("remembers the server-confirmed name and forgets it on conversation deletion", async () => {
   localStorage.setItem("tripsit.webchat.requestCount", "4");
   fetchMock.mockResolvedValue(response(state("OPEN")));
@@ -606,7 +644,7 @@ test.each(["PAUSED", "BLOCKED"])(
     ).toBeVisible();
     fireEvent.click(screen.getByText("Privacy and your conversation"));
     expect(
-      screen.getByRole("link", { name: "View my session data" }),
+      screen.getByRole("button", { name: "Show what’s stored" }),
     ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Delete my conversation" }),

@@ -28,6 +28,14 @@ type ChatState = {
   // Whether the guest can send messages. Older TripBot versions leave it out (see canWrite).
   writable?: boolean;
 };
+type SessionData = {
+  displayName: string | null;
+  startedAt: string | null;
+  expiresAt: string;
+  conversation: ChatState;
+  note: string;
+  protection?: { networkRecorded: boolean; networkBanActive: boolean };
+};
 class ChatError extends Error {
   constructor(
     public status: number,
@@ -271,6 +279,42 @@ function connectionLabel(
   return connected ? "Connected" : "Connecting…";
 }
 
+const longDate = (at: string | null) =>
+  at
+    ? new Date(at).toLocaleString([], {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "Not yet";
+const yesNo = (value: boolean | undefined) => (value ? "Yes" : "No");
+
+// What TripBot stores for this browser's session, shown on the page with a copy to download.
+function SessionDataPanel({ data }: Readonly<{ data: SessionData | null }>) {
+  if (!data) return null;
+  return (
+    <section className={styles.sessionData} aria-label="Your data">
+      <dl>
+        <dt>Chosen name</dt>
+        <dd>{data.displayName ?? "None"}</dd>
+        <dt>Conversation started</dt>
+        <dd>{longDate(data.startedAt)}</dd>
+        <dt>This browser’s access ends</dt>
+        <dd>{longDate(data.expiresAt)}</dd>
+        <dt>Messages in the conversation</dt>
+        <dd>{data.conversation.messages.length}</dd>
+        <dt>Network record kept</dt>
+        <dd>{yesNo(data.protection?.networkRecorded)}</dd>
+        <dt>Network blocked</dt>
+        <dd>{yesNo(data.protection?.networkBanActive)}</dd>
+      </dl>
+      <p>{data.note}</p>
+      <a href={`${base}/privacy`} download="tripsit-chat-data.json">
+        Download a copy
+      </a>
+    </section>
+  );
+}
+
 // The backup chat, which replaces this one for the rest of the visit, with why the visitor is there.
 function BackupView({ reason }: Readonly<{ reason: string }>) {
   return (
@@ -334,6 +378,7 @@ export default function Webchat() {
     text: string;
   } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sessionData, setSessionData] = useState<SessionData | null>(null);
   const [retry, setRetry] = useState(0);
   const deleted = useRef(false);
   const availability = useRef(false);
@@ -651,6 +696,7 @@ export default function Webchat() {
           "We couldn’t start again. A volunteer in our backup chat can help instead.",
         );
       streamRevision.current += 1;
+      setSessionData(null);
       contextEnabled.current = false;
       setShareContext(false);
       acceptState(state);
@@ -667,6 +713,14 @@ export default function Webchat() {
       setBusy(false);
     }
   }
+  async function showSessionData() {
+    setError("");
+    try {
+      setSessionData(await api<SessionData>("/privacy"));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : cannotConnect);
+    }
+  }
   async function endConversation(remove = false) {
     setBusy(true);
     setError("");
@@ -679,6 +733,7 @@ export default function Webchat() {
         rememberRequestCount(0);
         setRequestCount(0);
         setChat({ status: "DELETED", displayName: null, messages: [] });
+        setSessionData(null);
       } else acceptState(await api<ChatState>("/resolve", "POST", {}));
       setDraft("");
       setPending(null);
@@ -1039,8 +1094,10 @@ export default function Webchat() {
             chosen name and session details, with a brief message cache. Losing
             or clearing your browser session removes your access. Your chosen
             name is also saved in this browser for future requests; deleting
-            your conversation clears it. The saved name and optional request
-            count have no automatic expiry.{" "}
+            your conversation clears it. Deleting your conversation removes it
+            from Discord straight away; the support team’s own notes about it
+            are kept for moderation until the normal schedule removes them. The
+            saved name and optional request count have no automatic expiry.{" "}
             <Link href="/tripbot/privacy#Guest_webchat">Privacy policy</Link>
             {"."}
           </p>
@@ -1078,9 +1135,14 @@ export default function Webchat() {
             chat.privacyAvailable !== false &&
             !["EXPIRED", "DELETED"].includes(chat.status) && (
               <>
-                <a href={`${base}/privacy`} target="_blank" rel="noreferrer">
-                  View my session data
-                </a>
+                <button
+                  className={styles.secondary}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void showSessionData()}
+                >
+                  Show what’s stored
+                </button>
                 <button
                   className={styles.secondary}
                   type="button"
@@ -1092,9 +1154,11 @@ export default function Webchat() {
                 {confirmDelete && (
                   <div className={styles.deleteConfirm}>
                     <p>
-                      Delete your conversation and staff discussion from
-                      Discord, plus your guest session data? This cannot be
-                      undone.
+                      Delete your conversation from Discord, along with your
+                      chosen name and this browser’s access to it? The support
+                      team keeps its own notes about the conversation for
+                      moderation until they’re removed on the normal schedule.
+                      This can’t be undone.
                     </p>
                     <button
                       type="button"
@@ -1112,6 +1176,7 @@ export default function Webchat() {
                     </button>
                   </div>
                 )}
+                <SessionDataPanel data={sessionData} />
               </>
             )}
         </details>

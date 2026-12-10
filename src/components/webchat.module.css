@@ -421,3 +421,26 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.sessionData {
+  border: 1px solid var(--chat-line);
+  padding: 16px;
+  margin-top: 8px;
+}
+.sessionData dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 12px;
+}
+.sessionData dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .sessionData dl {
+    grid-template-columns: 1fr;
+  }
+  .sessionData dd {
+    margin-bottom: 8px;
+  }
+}

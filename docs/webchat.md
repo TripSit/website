@@ -49,8 +49,13 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
   owned conversations as writable when TripBot doesn't send it. Staff
   revocation and archiving also stop browser sending. Disconnecting alone does
   not close the request.
-- Privacy details expose session inspection and explicit conversation deletion,
-  with confirmation. Staff coordination threads are never sent to the browser.
+- Privacy details show what TripBot stores for the session on the page (name,
+  dates, message count, whether a network record is kept or blocked) with a
+  copy to download, and explicit conversation deletion with confirmation. The
+  confirmation says that deletion removes the conversation, name and browser
+  access, while the support team's own notes are kept for moderation until the
+  normal schedule removes them. Staff coordination threads are never sent to
+  the browser.
 
 ## Backup chat
 

@@ -8,7 +8,7 @@ export default function PrivacyPage() {
       path="/tripbot/privacy"
       section={{ label: "TripBot", href: "/tripbot" }}
       description="What TripBot collects, how it uses and shares information, its retention and deletion limits, and how to contact TripSit about privacy."
-      updated="26 November 2026"
+      updated="9 December 2026"
     >
       <h2 id="TripSit's_Privacy_Policy">TripBot&apos;s Privacy Policy</h2>
       <p>
@@ -336,6 +336,23 @@ export default function PrivacyPage() {
         review and decide appeals on the website&apos;s staff dashboard. Appeal
         records follow the viewing, deletion, and retention rules in this
         policy.
+      </p>
+
+      <h3 id="Guest_webchat">Guest webchat</h3>
+      <p>
+        Guest webchat does not require a Discord account. Your chosen name,
+        intake answers, and messages are shared with volunteers in a private
+        Discord support thread; their replies are shown in your browser. Staff
+        discussion threads are excluded. Discord stores the conversation.
+        TripBot stores a hashed browser session, chosen name, ticket references,
+        and delivery IDs, and briefly caches messages in memory. The browser
+        remembers your name and a resettable request count locally. You may
+        optionally share the browser request number and local time with helpers;
+        these are browser-reported context, not verified user history. Shared
+        snapshots remain with the conversation even after you reset the count.
+        Webchat offers access and deletion controls. Guest metadata and support
+        threads follow the ticket retention schedule (six days in production),
+        subject to cleanup delays described above.
       </p>
 
       <h3 id="Security">Security incidents</h3>

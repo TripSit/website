@@ -40,6 +40,27 @@ function rememberDisplayName(name: string) {
     /* Browser storage can be disabled; chat must still work. */
   }
 }
+const countKey = "tripsit.webchat.requestCount";
+const maxRequestCount = 1000000;
+function readRequestCount(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const count = Number(window.localStorage.getItem(countKey));
+    return Number.isSafeInteger(count) && count >= 0 && count <= maxRequestCount
+      ? count
+      : 0;
+  } catch {
+    return 0;
+  }
+}
+function rememberRequestCount(count: number) {
+  try {
+    if (count) localStorage.setItem(countKey, String(count));
+    else localStorage.removeItem(countKey);
+  } catch {
+    /* The count is best-effort and never needed for chat access. */
+  }
+}
 const base = "/api/v2/webchat";
 const active = new Set(["OPEN", "OWNED"]);
 const statusText: Record<string, string> = {
@@ -93,6 +114,8 @@ export default function Webchat() {
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
   const [displayName, setDisplayName] = useState(readDisplayName);
+  const [requestCount, setRequestCount] = useState(readRequestCount);
+  const [shareContext, setShareContext] = useState(false);
   const [pending, setPending] = useState<{
     requestId: string;
     text: string;
@@ -166,20 +189,43 @@ export default function Webchat() {
       log.current.scrollTop = log.current.scrollHeight;
   }, [chat?.messages]);
 
+  function recordRequest(state: ChatState, requestNumber: number) {
+    if (
+      !["OPEN", "OWNED", "CLOSED", "RESOLVED", "ARCHIVED"].includes(
+        state.status,
+      )
+    )
+      return;
+    const count = Math.max(readRequestCount(), requestNumber);
+    setRequestCount(count);
+    rememberRequestCount(count);
+  }
   async function requestHelp(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const data = new FormData(event.currentTarget);
+    const requestNumber = Math.min(
+      Math.max(requestCount, readRequestCount()) + 1,
+      maxRequestCount,
+    );
     setBusy(true);
     setError("");
     try {
-      acceptState(
-        await api<ChatState>("/request", "POST", {
-          displayName: data.get("displayName"),
-          triage: data.get("triage"),
-          intro: data.get("intro"),
-        }),
-      );
+      const state = await api<ChatState>("/request", "POST", {
+        displayName: data.get("displayName"),
+        triage: data.get("triage"),
+        intro: data.get("intro"),
+        ...(shareContext
+          ? {
+              browserContext: {
+                requestNumber,
+                utcOffsetMinutes: new Date().getTimezoneOffset(),
+              },
+            }
+          : {}),
+      });
+      acceptState(state);
+      recordRequest(state, requestNumber);
     } catch (failure) {
       setError(
         failure instanceof Error
@@ -188,7 +234,9 @@ export default function Webchat() {
       );
       // A lost response may still have created the request. Resume before permitting another submission.
       try {
-        acceptState(await api<ChatState>("/session"));
+        const state = await api<ChatState>("/session");
+        acceptState(state);
+        recordRequest(state, requestNumber);
       } catch {
         setConnected(false);
       }
@@ -261,6 +309,8 @@ export default function Webchat() {
         deleted.current = true;
         rememberDisplayName("");
         setDisplayName("");
+        rememberRequestCount(0);
+        setRequestCount(0);
         setChat({ status: "DELETED", displayName: null, messages: [] });
       } else acceptState(await api<ChatState>("/resolve", "POST", {}));
       setDraft("");
@@ -410,6 +460,20 @@ export default function Webchat() {
               Your chosen name and messages are shared with the support team in
               a private Discord thread. You don’t need a Discord account. Keep
               this browser open to return to the conversation.
+            </p>
+            <label className={styles.contextOption}>
+              <input
+                type="checkbox"
+                checked={shareContext}
+                onChange={(event) => setShareContext(event.target.checked)}
+                disabled={busy}
+              />
+              Share request #{Math.min(requestCount + 1, maxRequestCount)} from
+              this browser and my local time with volunteers (optional)
+            </label>
+            <p className={styles.hint}>
+              This browser keeps a resettable request count. Shared context uses
+              your device’s time setting and isn’t a verified user history.
             </p>
             <button type="submit" disabled={busy || !connected}>
               {busy ? "Opening your chat…" : "Ask for support"}
@@ -576,6 +640,24 @@ export default function Webchat() {
             </a>
             {"."}
           </p>
+          <p>
+            Requests recorded in this browser: {requestCount}. You can reset
+            this count here; deleting your conversation also clears the saved
+            name and count. Sharing the count and local time is optional.
+            Clearing the count does not change previous Discord intakes, which
+            follow the conversation deletion schedule.
+          </p>
+          <button
+            type="button"
+            className={styles.secondary}
+            disabled={busy}
+            onClick={() => {
+              setRequestCount(0);
+              rememberRequestCount(0);
+            }}
+          >
+            Reset request count
+          </button>
           {chat && !["EXPIRED", "DELETED"].includes(chat.status) && (
             <>
               <a href={`${base}/privacy`} target="_blank" rel="noreferrer">

@@ -342,3 +342,22 @@
 .inConversation .heading p {
   display: none;
 }
+
+.shell .contextOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  line-height: 1.6;
+  font-size: 14px;
+  font-weight: 400;
+  padding: 8px 0;
+}
+.shell .contextOption input {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  margin-top: 2px;
+  padding: 0;
+  accent-color: var(--chat-accent);
+}

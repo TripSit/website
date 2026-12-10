@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import AccordionSection, { Accordion } from "../AccordionSection";
 import Proton from "proton-engine";
-import Particles, { frameStep } from "../Particles";
+import Particles, { effectColour, frameStep } from "../Particles";
+import { palettes } from "../../utils/theme";
 import { items, particleEffects } from "../Particles";
 
 jest.mock(
@@ -136,6 +137,19 @@ test("offers the picker only while the hero, where the animation shows, is in vi
     globalThis.IntersectionObserver = original;
     hero.remove();
   }
+});
+
+test("gives the background effects colours that show in each theme (#76)", () => {
+  // Effects that paint over the canvas paint the page's colour, not black or white.
+  expect(effectColour("lines", "light")).toBe(palettes.light.night);
+  expect(effectColour("ball", "dark")).toBe(palettes.dark.night);
+  // Line effects in a colour that shows on the page.
+  expect(effectColour("cobweb", "dark")).toBe("#FFFFFF");
+  expect(effectColour("cobweb", "light")).toBe(palettes.light.ink);
+  expect(effectColour("tadpole", "light")).toBe(palettes.light.mute);
+  // The rest pick their own colours.
+  expect(effectColour("tadpole", "dark")).toBeUndefined();
+  expect(effectColour("circle", "light")).toBeUndefined();
 });
 
 // Particles ignores a key with no matching effect. Nothing in the menu can produce one,

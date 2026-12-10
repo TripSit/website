@@ -44,7 +44,7 @@ export default function Testimonials({
         // No tabIndex: browsers let the keyboard reach a scrolling row with nothing focusable
         // in it, and scroll it with the arrow keys. The buttons page it too.
         onScroll={measure}
-        className="m-0 flex list-none snap-x snap-mandatory scroll-smooth gap-6 overflow-x-auto p-0 pb-6 [scrollbar-color:#2a3152_transparent] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan motion-reduce:scroll-auto"
+        className="m-0 flex list-none snap-x snap-mandatory scroll-smooth gap-6 overflow-x-auto p-0 pb-6 [scrollbar-color:var(--line)_transparent] [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan motion-reduce:scroll-auto"
       >
         {quotes.map((quote) => (
           <li

@@ -11,6 +11,7 @@ import "../../public/assets/css/style.css";
 import "../styles/tailwind.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"; // note: this is TanStack React Query V5
 import { startScrollReveal } from "../utils/scrollReveal";
+import { followDeviceTheme } from "../utils/theme";
 
 export default function App({ Component, pageProps }: AppProps) {
   // One client for the whole session. Creating it during render would replace it (and empty
@@ -19,6 +20,10 @@ export default function App({ Component, pageProps }: AppProps) {
 
   // Fades sections in as they scroll into view (data-reveal; see src/utils/scrollReveal.ts).
   useEffect(() => startScrollReveal(), []);
+
+  // Until someone picks a theme with the header's switch, follow the device's setting when it
+  // changes (#76; src/utils/theme.ts).
+  useEffect(() => followDeviceTheme(), []);
 
   return (
     <QueryClientProvider client={queryClient}>

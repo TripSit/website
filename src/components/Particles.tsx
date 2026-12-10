@@ -4,6 +4,7 @@ import Proton from "proton-engine";
 import dynamic from "next/dynamic";
 import MenuButton from "./MenuButton";
 import { usePrefersReducedMotion } from "../utils/usePrefersReducedMotion";
+import { palettes, useTheme, type Theme } from "../utils/theme";
 
 const ParticlesBg = dynamic(() => import("particles-bg"), {
   ssr: false,
@@ -58,7 +59,7 @@ export const items = [
 export const particleEffects = [
   { type: "lines" }, // Small trailers
   { type: "thick" }, // Large trails
-  { type: "cobweb", color: "#FFFFFF" }, // Must set color to white
+  { type: "cobweb" },
   { type: "tadpole" },
   { type: "circle" },
   { type: "color" },
@@ -68,9 +69,28 @@ export const particleEffects = [
   { type: "fountain" },
 ] as {
   type: TypeProp;
-  color?: string;
   num?: number;
 }[];
+
+// The colour particles-bg is given, to suit the theme (#76). Ball, Lines and Thick paint over
+// the canvas every frame to leave trails, in white or black unless told otherwise, so they're
+// given the page's own colour. Cobweb's and Tadpole's lines are dark or light grey by default,
+// so each theme gets one that shows on it. The other effects pick from their own bright colours.
+export function effectColour(type: TypeProp, theme: Theme): string | undefined {
+  const colours = palettes[theme];
+  switch (type) {
+    case "ball":
+    case "lines":
+    case "thick":
+      return colours.night;
+    case "cobweb":
+      return theme === "light" ? colours.ink : "#FFFFFF";
+    case "tadpole":
+      return theme === "light" ? colours.mute : undefined;
+    default:
+      return undefined;
+  }
+}
 
 // particles-bg's engine (Proton) moves everything on by a fixed 1/60 s each animation frame.
 // These effects are hectic at that pace (#7), so they run at half speed: the same effect in
@@ -109,25 +129,20 @@ function useHeroInView(): boolean {
 }
 
 export default function Particles() {
-  // Initial effect is 'thick'
+  // The first effect is "cobweb".
   const [effect, setEffect] = useState({
     type: "cobweb",
-    color: "#FFFFFF",
   } as {
     type: TypeProp;
-    color?: string;
     num?: number;
   });
 
   // Handle the button click
-  const changeEffect = (selection: {
-    type: TypeProp;
-    color?: string;
-    num?: number;
-  }) => {
+  const changeEffect = (selection: { type: TypeProp; num?: number }) => {
     setEffect(selection);
   };
 
+  const theme = useTheme() ?? "dark";
   const reducedMotion = usePrefersReducedMotion();
   const heroInView = useHeroInView();
   const current =
@@ -148,8 +163,13 @@ export default function Particles() {
 
   return (
     <div>
-      {/* Particle component */}
-      <ParticlesBg {...effect} bg={true} />
+      {/* The effect reads its colour when it starts, so a change of theme starts it again. */}
+      <ParticlesBg
+        key={theme}
+        {...effect}
+        color={effectColour(effect.type, theme)}
+        bg={true}
+      />
       {/* Background-animation picker (#216), pinned to the corner of the screen so it's on the
         first screen on phones too. It shows while the hero is in view, and Ghost fades it out
         with the hero when the visitor is idle (it targets this id). */}

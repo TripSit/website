@@ -4,16 +4,21 @@
 // no longer loaded, so these are the same boxes, colours and spacing written as Tailwind
 // classes, with Cyborg's values. Where a block comes in more than one colour or size it is a
 // function, so an element never carries two classes that set the same property.
+//
+// The text and card colours are the --base-* variables in src/styles/tailwind.css, so they
+// follow the light and dark themes (#76): Cyborg's in the dark theme, darker ones that read on
+// white in the light theme. The solid colours (alerts, buttons, badges) carry white text and
+// read in both, so they stay.
 
 const BORDER_RADIUS = "rounded-[0.375rem]";
-const MUTED = "text-[rgba(173,175,174,0.75)]";
+const MUTED = "text-[color:var(--base-muted)]";
 
 export const text = {
   muted: MUTED,
-  danger: "text-[#c00]",
-  warning: "text-[#f80]",
-  success: "text-[#77b300]",
-  primary: "text-[#2a9fd6]",
+  danger: "text-[color:var(--base-danger)]",
+  warning: "text-[color:var(--base-warning)]",
+  success: "text-[color:var(--base-success)]",
+  primary: "text-[color:var(--base-link)]",
 };
 
 // What .container rendered as: Tailwind's container widths (its rules came after Bootstrap's,
@@ -54,7 +59,7 @@ export const alertColour: Record<Tone, string> = {
 const CARD_BORDER = "border-[rgba(0,0,0,0.175)]";
 
 // .card: border is "warning" or "danger" for a coloured outline; background "light" for
-// Cyborg's darker card.
+// Cyborg's darker card (in the light theme, a grey one).
 export function card({
   border,
   light = false,
@@ -62,7 +67,7 @@ export function card({
   let borderColour = CARD_BORDER;
   if (border === "warning") borderColour = "border-[#f80]";
   if (border === "danger") borderColour = "border-[#c00]";
-  return `relative flex min-w-0 flex-col wrap-break-word ${BORDER_RADIUS} border border-solid ${borderColour} ${light ? "bg-[#222]" : "bg-[#282828]"} text-[#adafae]`;
+  return `relative flex min-w-0 flex-col wrap-break-word ${BORDER_RADIUS} border border-solid ${borderColour} ${light ? "bg-[color:var(--base-card-alt)]" : "bg-[color:var(--base-card)]"} text-[color:var(--base-text)]`;
 }
 
 export const cardBody = "flex-[1_1_auto] p-4";

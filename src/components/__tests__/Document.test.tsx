@@ -27,6 +27,13 @@ test("renders the document shell, favicons and browser scripts", () => {
   expect(html).not.toContain("bootstrap.bundle");
 });
 
+test("sets the light or dark theme in the head, before the page (#76)", () => {
+  const html = renderToStaticMarkup(Document.prototype.render());
+  const script = html.indexOf("document.documentElement.dataset.theme");
+  expect(script).toBeGreaterThan(-1);
+  expect(script).toBeLessThan(html.indexOf("Page content"));
+});
+
 test("loads nothing from third-party hosts and no relative asset paths", () => {
   const html = renderToStaticMarkup(Document.prototype.render());
   const urls = [...html.matchAll(/(?:href|data-script-src)="([^"]*)"/g)].map(

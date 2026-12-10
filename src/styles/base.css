@@ -6,6 +6,8 @@
  * (legal pages, calculators, factsheets, the appeal page's text) rely on that, so the rules
  * that made a visible difference are kept here, with Cyborg's values.
  *
+ * The colours are variables so they follow the light and dark themes (tailwind.css, #76).
+ *
  * Everything in a layer loses to unlayered CSS, so public/assets/css/style.css and every
  * Tailwind utility still override these, as they overrode Bootstrap.
  */
@@ -22,8 +24,8 @@ body {
   font-size: 1rem;
   font-weight: 400;
   line-height: 1.5;
-  color: #adafae;
-  background-color: #060606;
+  color: var(--base-text);
+  background-color: var(--night);
 }
 
 hr {
@@ -44,7 +46,7 @@ h6 {
   margin-bottom: 0.5rem;
   font-weight: 500;
   line-height: 1.2;
-  color: #fff;
+  color: var(--base-heading);
 }
 
 /* Cyborg's sizes: fluid on narrower screens, fixed from 1200px. */
@@ -134,11 +136,11 @@ small {
 }
 
 a {
-  color: #2a9fd6;
+  color: var(--base-link);
   text-decoration: underline;
 }
 a:hover {
-  color: #227fab;
+  color: var(--base-link-hover);
 }
 a:not([href]):not([class]),
 a:not([href]):not([class]):hover {
@@ -164,7 +166,7 @@ pre {
 }
 code {
   font-size: 0.875em;
-  color: #e83e8c;
+  color: var(--base-code);
   overflow-wrap: break-word;
 }
 a > code,

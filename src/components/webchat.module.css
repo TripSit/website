@@ -4,10 +4,28 @@
   --chat-line: #364164;
   --chat-surface: #141930;
   --chat-accent: #46d8ec;
+  --chat-accent-hover: #8ae8f5;
+  --chat-on-accent: #0b0e1a;
+  --chat-hover: #202945;
+  --chat-error-line: #d79969;
+  --chat-error-ink: #ffddc2;
   width: min(100% - 40px, 880px);
   margin: 0 auto;
   padding: 28px 0;
   color: var(--chat-ink);
+}
+/* The light theme (#76; src/styles/tailwind.css). */
+:global([data-theme="light"]) .shell {
+  --chat-ink: #141930;
+  --chat-muted: #4b5478;
+  --chat-line: #aab2cc;
+  --chat-surface: #ffffff;
+  --chat-accent: #0a6f80;
+  --chat-accent-hover: #085a68;
+  --chat-on-accent: #ffffff;
+  --chat-hover: #eef0f6;
+  --chat-error-line: #b4632a;
+  --chat-error-ink: #7a3510;
 }
 .heading {
   display: flex;
@@ -89,7 +107,7 @@
   border-radius: 6px;
   padding: 10px 18px;
   background: var(--chat-accent);
-  color: #0b0e1a;
+  color: var(--chat-on-accent);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -97,7 +115,7 @@
   transition: background 120ms ease;
 }
 .shell button:hover:not(:disabled) {
-  background: #8ae8f5;
+  background: var(--chat-accent-hover);
 }
 .shell button:disabled {
   opacity: 0.55;
@@ -109,7 +127,7 @@
   color: var(--chat-ink);
 }
 .shell .secondary:hover:not(:disabled) {
-  background: #202945;
+  background: var(--chat-hover);
 }
 .shell :is(button, input, textarea, a, summary):focus-visible {
   outline: 3px solid var(--chat-accent);
@@ -120,10 +138,10 @@
   text-underline-offset: 3px;
 }
 .error {
-  border: 1px solid #d79969;
+  border: 1px solid var(--chat-error-line);
   padding: 14px;
   margin-bottom: 20px;
-  color: #ffddc2;
+  color: var(--chat-error-ink);
   line-height: 1.7;
 }
 .loading {

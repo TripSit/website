@@ -13,21 +13,12 @@ import {
   type StartFrom,
   type XpAmount,
 } from "./levelData";
+import { palettes, usePalette, type Palette } from "../../utils/theme";
 
 // ApexCharts needs the browser, so it only loads there.
 const ReactApexChart = dynamic(() => import("react-apexcharts"), {
   ssr: false,
 });
-
-// Site colours (src/styles/tailwind.css); the chart needs them as values.
-const COLOURS = {
-  night: "#0b0e1a",
-  line: "#2a3152",
-  mute: "#9aa3c7",
-  violet: "#a06bff",
-  cyan: "#46d8ec",
-  amber: "#f2b94b",
-};
 
 const wholeNumber = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 0,
@@ -41,36 +32,39 @@ export function chartLevels(currentLevel: number, desiredLevel: number) {
   return Math.min(MAX_LEVEL, Math.ceil(highest / 10) * 10);
 }
 
-function marker(level: number, text: string, colour: string) {
+function marker(level: number, text: string, colour: string, colours: Palette) {
   return {
     x: level,
     y: totalXpForLevel(level),
     marker: {
       size: 6,
       fillColor: colour,
-      strokeColor: COLOURS.night,
+      strokeColor: colours.night,
       strokeWidth: 2,
     },
     label: {
       text,
       borderColor: colour,
-      style: { background: colour, color: COLOURS.night, fontWeight: 600 },
+      style: { background: colour, color: colours.night, fontWeight: 600 },
     },
   };
 }
 
+// The site's colours for the theme being shown (src/utils/theme.ts): the chart needs them as
+// values.
 export function levelChart(
   currentLevel: number,
   desiredLevel: number,
+  colours: Palette = palettes.dark,
 ): { series: ApexAxisChartSeries; options: ApexOptions } {
   const levels = chartLevels(currentLevel, desiredLevel);
   // Level 0 is off the chart, and 0 also means "no level entered".
   const points = [
     ...(currentLevel > 0
-      ? [marker(currentLevel, `Now: ${currentLevel}`, COLOURS.cyan)]
+      ? [marker(currentLevel, `Now: ${currentLevel}`, colours.cyan, colours)]
       : []),
     ...(desiredLevel > 0
-      ? [marker(desiredLevel, `Goal: ${desiredLevel}`, COLOURS.amber)]
+      ? [marker(desiredLevel, `Goal: ${desiredLevel}`, colours.amber, colours)]
       : []),
   ];
   return {
@@ -86,18 +80,18 @@ export function levelChart(
     options: {
       chart: {
         background: "transparent",
-        foreColor: COLOURS.mute,
+        foreColor: colours.mute,
         fontFamily: "inherit",
         toolbar: { show: false },
         zoom: { enabled: false },
         animations: { enabled: false },
       },
-      theme: { mode: "dark" },
-      colors: [COLOURS.violet],
+      theme: { mode: colours === palettes.light ? "light" : "dark" },
+      colors: [colours.violet],
       stroke: { curve: "straight", width: 3 },
       dataLabels: { enabled: false },
       legend: { show: false },
-      grid: { borderColor: COLOURS.line },
+      grid: { borderColor: colours.line },
       annotations: { points },
       // Fewer level ticks on a phone, so the labels don't crowd
       responsive: [{ breakpoint: 640, options: { xaxis: { tickAmount: 5 } } }],
@@ -194,10 +188,12 @@ export default function LevelCalculator() {
     voiceHours,
     desiredLevel,
   });
-  // A new options object redraws the chart, so only make one when a marker moves.
+  const colours = usePalette();
+  // A new options object redraws the chart, so only make one when a marker moves or the
+  // theme changes.
   const chart = useMemo(
-    () => levelChart(result.currentLevel, result.desiredLevel),
-    [result.currentLevel, result.desiredLevel],
+    () => levelChart(result.currentLevel, result.desiredLevel, colours),
+    [result.currentLevel, result.desiredLevel, colours],
   );
 
   function typed(

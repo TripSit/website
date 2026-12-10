@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import logo from "../../public/assets/img/logo.png";
+import logoLight from "../../public/assets/img/logo-light.png";
 import {
   BxLogoDiscord,
   BxLogoFacebook,
@@ -93,7 +94,13 @@ export default function Footer() {
             <Image
               src={logo}
               alt="TripSit"
-              className="h-10 w-auto"
+              className="h-10 w-auto light:hidden"
+              sizes="113px"
+            />
+            <Image
+              src={logoLight}
+              alt="TripSit"
+              className="hidden h-10 w-auto light:inline"
               sizes="113px"
             />
           </Link>

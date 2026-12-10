@@ -21,7 +21,7 @@ const PROPERTIES: Record<string, RegExp> = {
   "border colour": /^border-\[(#|rgba)/,
   "border radius": /^rounded-/,
   "font size": /^text-\[(\d|calc)/,
-  "text colour": /^text-(\[#|\[rgba|white|inherit)/,
+  "text colour": /^text-(\[#|\[rgba|\[color:|white|inherit)/,
   height: /^h-/,
   width: /^w-/,
 };

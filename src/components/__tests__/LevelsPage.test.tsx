@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ApexOptions } from "apexcharts";
 import LevelsPage from "@/pages/levels";
+import { palettes } from "@/utils/theme";
 import {
   calculateLevels,
   formatDuration,
@@ -253,6 +254,17 @@ test("marks the current and desired levels on the chart", () => {
   expect(options.responsive).toEqual([
     { breakpoint: 640, options: { xaxis: { tickAmount: 5 } } },
   ]);
+});
+
+test("draws the chart in the theme's colours (#76)", () => {
+  expect(levelChart(10, 0).options.theme?.mode).toBe("dark");
+  const { options } = levelChart(10, 0, palettes.light);
+  expect(options.theme?.mode).toBe("light");
+  expect(options.colors).toEqual([palettes.light.violet]);
+  expect(options.chart?.foreColor).toBe(palettes.light.mute);
+  expect(options.annotations?.points?.[0].marker?.fillColor).toBe(
+    palettes.light.cyan,
+  );
 });
 
 test("labels the chart's axes and tooltip", () => {

@@ -22,6 +22,7 @@ import {
 import { chartSubstance, pairPath } from "./comboChecker/comboLinks";
 import addDictionaryDefs from "./addDictionaryDefs";
 import ReagentResults from "./ReagentResults";
+import { usePalette } from "../utils/theme";
 import { parseDoseRangeMg } from "../utils/parseDoseRangeMg";
 
 // We need to dynamically load this module
@@ -29,13 +30,14 @@ const ReactApexChart = dynamic(() => import("react-apexcharts"), {
   ssr: false,
 });
 
-// The site's palette, from src/styles/tailwind.css. The factsheet cards were white on the
-// dark page, so a drop shadow did nothing and nothing marked where one card ended and the
-// next began.
-const SURFACE = "#141a2e"; // one step up from --color-night, so a card reads as raised
-const LINE = "#2a3152"; // --color-line
-const INK = "#e9ecfb"; // --color-ink
-const LINK = "#8ab4f8"; // ink-side blue: 7.4:1 on SURFACE, where #1f75b3 is 2.2:1
+// The site's palette, from src/styles/tailwind.css, so the cards follow the light and dark
+// themes (#76). The factsheet cards were white on the dark page, so a drop shadow did nothing
+// and nothing marked where one card ended and the next began.
+const SURFACE = "var(--raised)"; // dark: one step up from --color-night, so a card reads as raised
+const LINE = "var(--line)";
+const INK = "var(--ink)";
+// Dark: an ink-side blue, 7.4:1 on the card, where #1f75b3 is 2.2:1. Light: 6.6:1 on white.
+const LINK = "var(--raised-link)";
 
 // Every card of ordinary information: outlined and flat, in Material 3's sense. On a dark
 // page an outline is what separates one card from the next, since a shadow has nothing to
@@ -255,7 +257,7 @@ function addDurationData(
   return durationTiming;
 }
 
-const addDurations = (drugData: Drug) => {
+const addDurations = (drugData: Drug, ink: string) => {
   const phaseData: [TimingKey, Duration | undefined][] = [
     ["Onset", drugData.formatted_onset],
     ["Duration", drugData.formatted_duration],
@@ -329,7 +331,8 @@ const addDurations = (drugData: Drug) => {
       // painting its own white panel behind the bars, and its labels match the card's text.
       // Not theme.mode: that repaints the bar gradients and would undo the per-phase colours.
       background: "transparent",
-      foreColor: INK,
+      // ApexCharts needs a colour value, not a CSS variable.
+      foreColor: ink,
     },
     plotOptions: {
       bar: {
@@ -487,7 +490,7 @@ const byDoseOrder = (a: string, b: string) => doseRank(a) - doseRank(b);
 const doseRouteLabel = (route: string) => route.replaceAll("_", " ");
 
 // This takes the dosage data and makes a nice table out of it
-const addDosages = (drugData: Drug) => {
+const addDosages = (drugData: Drug, ink: string) => {
   const doseData = drugData.formatted_dose as Dose;
   const doseColorData = {
     Threshold: "#6DDF6D",
@@ -568,7 +571,8 @@ const addDosages = (drugData: Drug) => {
       id: "doseChart",
       animations: { enabled: false }, // See the duration chart above
       background: "transparent", // See the duration chart above
-      foreColor: INK,
+      // ApexCharts needs a colour value, not a CSS variable.
+      foreColor: ink,
     },
     plotOptions: {
       bar: {
@@ -1102,6 +1106,9 @@ function propertyCards(properties: Drug["properties"]): React.JSX.Element[] {
 }
 
 function DrugInfoCard({ drugData }: Readonly<{ drugData: Drug }>): ReactNode {
+  // The charts' label colour, which follows the theme (#76).
+  const colours = usePalette();
+
   // This function goes through all the optional data in the drug and creates a nice and fancy expandable row
 
   // This is the array that will hold all the elements that will be displayed in the expanded row
@@ -1211,7 +1218,7 @@ function DrugInfoCard({ drugData }: Readonly<{ drugData: Drug }>): ReactNode {
   }
 
   if (drugData.formatted_dose) {
-    elements.push(addDosages(drugData));
+    elements.push(addDosages(drugData, colours.ink));
   }
 
   if (
@@ -1219,7 +1226,7 @@ function DrugInfoCard({ drugData }: Readonly<{ drugData: Drug }>): ReactNode {
     drugData.formatted_duration ||
     drugData.formatted_aftereffects
   ) {
-    elements.push(addDurations(drugData));
+    elements.push(addDurations(drugData, colours.ink));
   }
 
   if (drugData.combos) {

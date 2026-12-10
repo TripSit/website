@@ -85,3 +85,10 @@ never grants access to an old conversation. Storage restrictions do not prevent
 chat use. UAT ticket retention remains 15/30 minutes from creation.
 
 The browser also stores one integer request count. Only confirmed new submissions increment it; polls/resumes do not. Sharing the next request number and browser UTC offset with volunteers is unchecked by default. Privacy controls can reset the counter without ending the conversation. Deletion clears name and count; resetting alone does not erase prior Discord intake snapshots. No persistent browser identifier, location lookup, or cross-conversation server history is added. The count is best-effort and starts from this browser’s stored value.
+
+Abuse protection uses a separate, server-side keyed network hash. Moderator-created bans survive clearing local
+storage or deleting a conversation and remain until manually removed. They are unrelated to the optional browser
+request counter. The UI displays paused/blocked states and alternative support resources without a composer, while
+cookie-owned privacy access and conversation deletion remain available. Both new-intake and full guest-messaging
+pause modes are durable. See the TripBot guest-webchat operations documentation for moderator commands and the
+required stable `WEBCHAT_ABUSE_SECRET`, migration, and trusted-proxy deployment checks.

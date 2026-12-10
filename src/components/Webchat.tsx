@@ -743,8 +743,8 @@ export default function Webchat() {
             chosen name and session details, with a brief message cache. Losing
             or clearing your browser session removes your access. Your chosen
             name is also saved in this browser for future requests; deleting
-            your conversation clears it. The saved name and optional request count have no automatic
-            expiry.{" "}
+            your conversation clears it. The saved name and optional request
+            count have no automatic expiry.{" "}
             <Link href="/tripbot/privacy#Guest_webchat">Privacy policy</Link>
             {"."}
           </p>

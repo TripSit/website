@@ -109,7 +109,7 @@ test("retries uncertain sends with the same request ID", async () => {
   });
   fetchMock.mockResolvedValueOnce(response({ uncertain: true }, 202));
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await screen.findByText(/Delivery is unconfirmed/);
+  await screen.findByText(/couldn’t confirm your message arrived/);
   await waitFor(() =>
     expect(
       screen.getByRole("button", { name: "Check delivery" }),
@@ -127,6 +127,49 @@ test("retries uncertain sends with the same request ID", async () => {
     call[0].endsWith("/messages"),
   );
   expect(JSON.parse(writes[1][1].body)).toEqual(sent);
+});
+test.each([
+  [
+    "it wasn’t delivered",
+    {
+      code: "NOT_SENT",
+      error: "Your message wasn’t delivered. You can send it again.",
+    },
+    502,
+  ],
+  ["the chat refused it", { error: "Please wait before trying again." }, 429],
+])(
+  "keeps a message in the box to send again when TripBot says %s",
+  async (_case, body, status) => {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    render(<WebchatPage />);
+    fireEvent.change(await screen.findByLabelText("Your message"), {
+      target: { value: "Hello" },
+    });
+    fetchMock.mockResolvedValueOnce(response(body, status));
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(body.error);
+    const composer = screen.getByLabelText("Your message");
+    expect(composer).toHaveValue("Hello");
+    expect(composer).not.toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled();
+  },
+);
+test("asks the visitor to check delivery when TripBot doesn't answer a send", async () => {
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  fireEvent.change(await screen.findByLabelText("Your message"), {
+    target: { value: "Hello" },
+  });
+  fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /couldn’t confirm your message arrived/,
+  );
+  expect(
+    await screen.findByRole("button", { name: "Check delivery" }),
+  ).toBeEnabled();
+  expect(screen.getByLabelText("Your message")).toHaveAttribute("readonly");
 });
 test("resolution disables the composer", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));

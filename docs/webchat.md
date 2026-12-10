@@ -35,7 +35,10 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
 - The page polls every five seconds with backoff, displaying the latest 100
   messages as escaped plain text. Attachments have a text placeholder.
 - Pending sends retain their request ID. Uncertain delivery is shown explicitly;
-  checking delivery never blindly posts another copy.
+  checking delivery never blindly posts another copy, and TripBot finds a
+  message that did arrive. When TripBot answers that nothing was posted
+  (`NOT_SENT`, a closed chat, a rate limit or another 4xx), the message stays in
+  the box to change or send again.
 - The visitor can resolve the request. Staff resolution/revocation also stops
   browser sending. Disconnecting alone does not close the request.
 - Privacy details expose session inspection and explicit conversation deletion,

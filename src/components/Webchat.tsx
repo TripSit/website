@@ -82,6 +82,8 @@ const statusText: Record<string, string> = {
   BLOCKED: "Webchat access is blocked",
 };
 const cannotConnect = "Chat could not connect. Please try again.";
+const unconfirmed =
+  "We couldn’t confirm your message arrived. Wait a few seconds, then press “Check delivery”. It won’t be sent twice.";
 const backupReason = {
   outage:
     "Our chat service isn’t responding right now, so you’re connected to our backup chat instead.",
@@ -482,31 +484,39 @@ export default function Webchat() {
     setPending(message);
     setBusy(true);
     setError("");
+    let refresh = true;
     try {
       const result = await api<{ uncertain: boolean }>(
         "/messages",
         "POST",
         message,
       );
-      if (result.uncertain)
-        setError(
-          "Delivery is unconfirmed. Check the conversation before continuing; your message will not be resent automatically.",
-        );
+      if (result.uncertain) setError(unconfirmed);
       else {
         setDraft("");
         setPending(null);
         nearBottom.current = true;
       }
-      acceptState(await api<ChatState>("/session"));
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Delivery could not be confirmed. Check delivery before trying again.",
-      );
+      // TripBot answered that nothing was posted (including a closed chat or a rate limit), so the
+      // message stays in the box to change or send again. Otherwise it may have arrived.
+      if (
+        failure instanceof ChatError &&
+        (failure.code === "NOT_SENT" ||
+          (failure.status >= 400 && failure.status < 500))
+      ) {
+        setPending(null);
+        setError(failure.message);
+      } else {
+        refresh = false;
+        setError(unconfirmed);
+      }
     } finally {
       setBusy(false);
     }
+    if (!refresh) return;
+    const state = await api<ChatState>("/session").catch(() => null);
+    if (state) acceptState(state);
   }
   // `retrying`: a request that never finished opening. TripBot closes it, and the form keeps what was written.
   async function restartConversation(retrying = false) {

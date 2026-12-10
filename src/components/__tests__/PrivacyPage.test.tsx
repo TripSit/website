@@ -13,7 +13,7 @@ test("hosts the current privacy policy with its local footer links", () => {
       name: "Viewing and deleting your information",
     }),
   ).toBeVisible();
-  expect(article.getByText("Last updated: 9 December 2026")).toBeVisible();
+  expect(article.getByText("Last updated: 26 November 2026")).toBeVisible();
   expect(
     article.getByRole("link", { name: "Reflect's privacy policy" }),
   ).toHaveAttribute("href", "/reflect/privacy");

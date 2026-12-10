@@ -2,6 +2,7 @@ import { SubmitEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import styles from "./webchat.module.css";
 import ThemeSwitch from "./ThemeSwitch";
+import WidgetBotChat from "./WidgetBotChat";
 
 type ChatMessage = {
   id: string;
@@ -69,7 +70,7 @@ const base = "/api/v2/webchat";
 const active = new Set(["OPEN", "OWNED"]);
 const statusText: Record<string, string> = {
   PREPARING: "Opening your conversation…",
-  FAILED: "Your request needs attention",
+  FAILED: "We couldn’t open your conversation",
   OPEN: "Waiting for a volunteer",
   OWNED: "A volunteer is helping",
   RESOLVED: "Conversation resolved",
@@ -80,39 +81,81 @@ const statusText: Record<string, string> = {
   PAUSED: "Webchat is paused",
   BLOCKED: "Webchat access is blocked",
 };
-async function api<T>(path: string, method = "GET", body?: object): Promise<T> {
-  const response = await fetch(`${base}${path}`, {
-    method,
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: {
-      Accept: "application/json",
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(25000),
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok)
+const cannotConnect = "Chat could not connect. Please try again.";
+const backupReason = {
+  outage:
+    "Our chat service isn’t responding right now, so you’re connected to our backup chat instead.",
+  unavailable:
+    "Our chat service can’t open new conversations right now, so you’re connected to our backup chat instead.",
+  chosen:
+    "You’re in our backup chat. Volunteers here can’t see your earlier conversation, so please tell them what’s going on.",
+};
+async function api<T>(
+  path: string,
+  method = "GET",
+  body?: object,
+  timeout = 25000,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${base}${path}`, {
+      method,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        ...(body ? { "Content-Type": "application/json" } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(timeout),
+    });
+  } catch {
+    // Offline, blocked, or timed out
+    throw new ChatError(0, cannotConnect);
+  }
+  const result = await response.json().catch(() => null);
+  // An answer that isn't JSON came from something other than TripBot, such as a proxy's error page.
+  if (!response.ok || !result || typeof result !== "object")
     throw new ChatError(
-      response.status,
-      result.error ??
-        result.message ??
-        "Chat could not connect. Please try again.",
-      result.code,
+      response.ok ? 0 : response.status,
+      result?.error ?? result?.message ?? cannotConnect,
+      result?.code,
     );
   return result;
 }
 
-async function loadChatState(initial: boolean): Promise<ChatState> {
+const formText = (data: FormData, name: string) => {
+  const value = data.get(name);
+  return typeof value === "string" ? value : "";
+};
+
+// TripBot didn't answer: no response, a server or proxy error, a missing route, a rate limit or a
+// refused origin. A pause or block by the support team is a real answer, not an outage.
+function isOutage(failure: unknown): boolean {
+  if (!(failure instanceof ChatError)) return true;
+  if (["PAUSED", "BLOCKED"].includes(failure.code ?? "")) return false;
+  return (
+    failure.status === 0 ||
+    failure.status >= 500 ||
+    [403, 404, 429].includes(failure.status)
+  );
+}
+
+async function loadChatState(
+  initial: boolean,
+  timeout?: number,
+): Promise<ChatState> {
   try {
-    return await api<ChatState>("/session");
+    return await api<ChatState>("/session", "GET", undefined, timeout);
   } catch (failure) {
     if (!initial || !(failure instanceof ChatError) || failure.status !== 401)
       throw failure;
-    return api<ChatState>("/session", "POST", {});
+    return api<ChatState>("/session", "POST", {}, timeout);
   }
 }
+
+const inConversation = (chat: ChatState | null): chat is ChatState =>
+  chat !== null && chat.status !== "NEW";
 
 function connectionLabel(
   status: string | undefined,
@@ -124,7 +167,55 @@ function connectionLabel(
   return connected ? "Connected" : "Connecting…";
 }
 
+// The backup chat, which replaces this one for the rest of the visit, with why the visitor is there.
+function BackupView({ reason }: Readonly<{ reason: string }>) {
+  return (
+    <section className={styles.shell} aria-label="TripSit support chat">
+      <header className={styles.heading}>
+        <div>
+          <Link className={styles.brand} href="/" aria-label="TripSit home">
+            TripSit
+          </Link>
+          <h1>A place to talk it through.</h1>
+          <p>Talk to our volunteer support team.</p>
+        </div>
+        <div className={styles.headerControls}>
+          <ThemeSwitch className={styles.themeSwitch} />
+        </div>
+      </header>
+      <aside className={styles.notice} aria-label="Before we talk">
+        <p>
+          We’re volunteers, not medical professionals. If this is a medical
+          emergency please contact your local emergency services: we do not call
+          EMS on behalf of anyone.
+        </p>
+      </aside>
+      <p className={styles.hint}>
+        <output>{reason}</output>
+      </p>
+      <div className={styles.backup}>
+        <WidgetBotChat />
+      </div>
+    </section>
+  );
+}
+
 export default function Webchat() {
+  // Why the visitor is in the backup chat, once they are. It replaces this chat for the rest of the visit.
+  const [backup, setBackup] = useState<string | null>(null);
+  const backupShown = useRef(false);
+  const showBackup = useCallback((reason: string) => {
+    backupShown.current = true;
+    setBackup(reason);
+  }, []);
+  // What the visitor wrote, so trying again after a failed opening doesn't mean writing it all again.
+  const [retryIntake, setRetryIntake] = useState<{
+    triage: string;
+    intro: string;
+  } | null>(null);
+  const loaded = useRef(false);
+  const pollFailures = useRef(0);
+  const [unreachable, setUnreachable] = useState(false);
   const [chat, setChat] = useState<ChatState | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState("");
@@ -146,6 +237,12 @@ export default function Webchat() {
   const nearBottom = useRef(true);
   const acceptState = useCallback((state: ChatState) => {
     if (!deleted.current) {
+      loaded.current = true;
+      // TripBot can't open a conversation right now; one already open keeps working.
+      if (state.status === "UNAVAILABLE") {
+        backupShown.current = true;
+        setBackup(backupReason.unavailable);
+      }
       availability.current = false;
       setChat(state);
       setRequestCount(contextEnabled.current ? readRequestCount() : 0);
@@ -162,6 +259,7 @@ export default function Webchat() {
   const [streamAttempt, setStreamAttempt] = useState(0);
   const streamEligible = Boolean(
     chat &&
+    !backup &&
     ["OPEN", "OWNED", "CLOSED", "RESOLVED", "ARCHIVED"].includes(chat.status),
   );
   useEffect(() => {
@@ -237,22 +335,35 @@ export default function Webchat() {
         });
         return false;
       }
+      // Nothing has loaded because TripBot can't be reached: the visitor gets the backup chat, not a dead page.
+      if (!loaded.current && isOutage(failure)) {
+        showBackup(backupReason.outage);
+        return false;
+      }
       if (initial)
         setError(
           failure instanceof Error
             ? failure.message
             : "Chat could not connect.",
         );
+      // After about half a minute without an answer, offer the backup chat; keep trying meanwhile.
+      pollFailures.current += 1;
+      if (pollFailures.current >= 3) setUnreachable(true);
       delay = Math.min(delay * 2, 30000);
       return true;
     };
     const poll = async (initial = false) => {
-      if (deleted.current) return;
+      if (deleted.current || backupShown.current) return;
       try {
         const revision = streamRevision.current;
-        const state = await loadChatState(initial || availability.current);
+        const state = await loadChatState(
+          initial || availability.current,
+          loaded.current ? undefined : 8000,
+        );
         if (cancelled || deleted.current) return;
         if (revision === streamRevision.current) acceptState(state);
+        pollFailures.current = 0;
+        setUnreachable(false);
         delay = streamConnected.current ? 30000 : 5000;
         if (["DELETED", "EXPIRED"].includes(state.status)) return;
       } catch (failure) {
@@ -269,7 +380,7 @@ export default function Webchat() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [acceptState, retry]);
+  }, [acceptState, retry, showBackup]);
 
   useEffect(() => {
     if (nearBottom.current && log.current)
@@ -298,6 +409,10 @@ export default function Webchat() {
     event.preventDefault();
     if (busy) return;
     const data = new FormData(event.currentTarget);
+    setRetryIntake({
+      triage: formText(data, "triage"),
+      intro: formText(data, "intro"),
+    });
     const requestNumber = shareContext
       ? Math.min(
           Math.max(requestCount, readRequestCount()) + 1,
@@ -323,22 +438,38 @@ export default function Webchat() {
       acceptState(state);
       recordRequest(state, requestNumber);
     } catch (failure) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Your request could not be confirmed.",
-      );
-      // A lost response may still have created the request. Resume before permitting another submission.
-      try {
-        const state = await api<ChatState>("/session");
-        acceptState(state);
-        recordRequest(state, requestNumber);
-      } catch {
-        setConnected(false);
-      }
+      await recoverRequest(failure, requestNumber);
     } finally {
       setBusy(false);
     }
+  }
+  async function recoverRequest(failure: unknown, requestNumber: number) {
+    if (failure instanceof ChatError && failure.code === "UNAVAILABLE") {
+      showBackup(backupReason.unavailable);
+      return;
+    }
+    // A lost response may still have created the request. Resume before permitting another submission.
+    let state: ChatState | null = null;
+    try {
+      state = await api<ChatState>("/session");
+    } catch {
+      setConnected(false);
+    }
+    if (state && state.status !== "NEW") {
+      acceptState(state);
+      recordRequest(state, requestNumber);
+      return;
+    }
+    // TripBot couldn't take the request at all, so a volunteer in the backup chat can.
+    if (isOutage(failure)) {
+      showBackup(backupReason.outage);
+      return;
+    }
+    setError(
+      failure instanceof Error
+        ? failure.message
+        : "Your request could not be confirmed.",
+    );
   }
   async function send(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -377,12 +508,19 @@ export default function Webchat() {
       setBusy(false);
     }
   }
-  async function restartConversation() {
+  // `retrying`: a request that never finished opening. TripBot closes it, and the form keeps what was written.
+  async function restartConversation(retrying = false) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
       const state = await api<ChatState>("/session", "POST", { restart: true });
+      if (!retrying) setRetryIntake(null);
+      // An older TripBot can't restart a failed request.
+      else if (state.status === "FAILED")
+        setError(
+          "We couldn’t start again. A volunteer in our backup chat can help instead.",
+        );
       streamRevision.current += 1;
       contextEnabled.current = false;
       setShareContext(false);
@@ -431,9 +569,19 @@ export default function Webchat() {
   let sendLabel = "Send message";
   if (pending) sendLabel = "Check delivery";
   if (busy) sendLabel = "Sending…";
+  const backupButton = (
+    <button
+      type="button"
+      className={styles.secondary}
+      onClick={() => showBackup(backupReason.chosen)}
+    >
+      Use the backup chat
+    </button>
+  );
+  if (backup) return <BackupView reason={backup} />;
   return (
     <section
-      className={`${styles.shell} ${chat && chat.status !== "NEW" ? styles.inConversation : ""}`}
+      className={`${styles.shell} ${inConversation(chat) ? styles.inConversation : ""}`}
       aria-label="TripSit support chat"
     >
       <header className={styles.heading}>
@@ -442,7 +590,7 @@ export default function Webchat() {
             TripSit
           </Link>
           <h1>
-            {chat && chat.status !== "NEW"
+            {inConversation(chat)
               ? "Your conversation"
               : "A place to talk it through."}
           </h1>
@@ -469,6 +617,17 @@ export default function Webchat() {
       {error && (
         <div className={styles.error} role="alert">
           {error}
+        </div>
+      )}
+      {unreachable && inConversation(chat) && (
+        <div className={styles.notice}>
+          <p>
+            <output>
+              We’re having trouble reaching our chat service. We’ll keep trying,
+              or you can talk to a volunteer in our backup chat now.
+            </output>
+          </p>
+          {backupButton}
         </div>
       )}
       {chat?.notice && (
@@ -542,6 +701,7 @@ export default function Webchat() {
           <input
             id="chat-triage"
             name="triage"
+            defaultValue={retryIntake?.triage}
             maxLength={120}
             aria-describedby="triage-help"
             disabled={busy}
@@ -555,6 +715,7 @@ export default function Webchat() {
           <textarea
             id="chat-intro"
             name="intro"
+            defaultValue={retryIntake?.intro}
             rows={4}
             maxLength={1100}
             required
@@ -587,7 +748,7 @@ export default function Webchat() {
           </button>
         </form>
       )}
-      {chat && chat.status !== "NEW" && (
+      {inConversation(chat) && (
         <div className={styles.conversation}>
           {chat.intake && (
             <details className={styles.requestSummary}>
@@ -620,12 +781,22 @@ export default function Webchat() {
             )}
           </div>
           {chat.status === "FAILED" && (
-            <p>
-              Your request was saved, but we couldn’t finish opening the
-              conversation. Please contact{" "}
-              <a href="mailto:discord@tripsit.me">discord@tripsit.me</a> for
-              help. Don’t submit the request again.
-            </p>
+            <div>
+              <p>
+                We couldn’t finish opening your chat. You can try again, or talk
+                to a volunteer in our backup chat.
+              </p>
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void restartConversation(true)}
+                >
+                  {busy ? "Starting…" : "Try again"}
+                </button>
+                {backupButton}
+              </div>
+            </div>
           )}
           {["EXPIRED", "ARCHIVED", "CLOSED", "RESOLVED"].includes(
             chat.status,

@@ -153,15 +153,163 @@ test("requires explicit confirmation before deleting a conversation", async () =
   await screen.findByRole("heading", { name: "Conversation deleted" });
   expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
 });
-test("shows connection failure without inventing successful chat", async () => {
-  fetchMock.mockResolvedValue(
-    response({ error: "Guest chat is not available yet." }, 503),
-  );
+const backupEmbed = () => screen.findByTitle("Discord chat embed");
+const outage = /chat service isn’t responding/;
+test.each([
+  ["is switched off", () => response({ error: "Not available yet." }, 503)],
+  ["doesn't answer", () => Promise.reject(new TypeError("Failed to fetch"))],
+  [
+    "answers with something other than JSON",
+    () => ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new SyntaxError("Unexpected token <");
+      },
+    }),
+  ],
+  ["has no such route", () => response({}, 404)],
+])(
+  "connects the visitor to the backup chat when TripBot %s",
+  async (_case, answer) => {
+    fetchMock.mockImplementation(answer);
+    render(<WebchatPage />);
+    expect(await backupEmbed()).toBeVisible();
+    expect(screen.getByRole("status")).toHaveTextContent(outage);
+    expect(screen.queryByRole("log")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("What should we call you?")).toBeNull();
+    // The backup chat replaces this one for the visit: no more checks are made.
+    const calls = fetchMock.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
+  },
+);
+test("connects the visitor to the backup chat when TripBot can't open a conversation", async () => {
+  fetchMock.mockResolvedValue(response(state("UNAVAILABLE")));
   render(<WebchatPage />);
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Guest chat is not available yet.",
+  expect(await backupEmbed()).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    /can’t open new conversations/,
   );
-  expect(screen.queryByRole("log")).not.toBeInTheDocument();
+});
+
+async function submitIntake() {
+  fireEvent.change(await screen.findByLabelText("What should we call you?"), {
+    target: { value: "Ally" },
+  });
+  fireEvent.change(
+    screen.getByLabelText("What substance? How much taken? How long ago?"),
+    { target: { value: "Tea" } },
+  );
+  fireEvent.change(
+    screen.getByLabelText("What’s going on? Give us the details!"),
+    { target: { value: "Feeling anxious" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+}
+test("sends a request TripBot can't take to the backup chat", async () => {
+  render(<WebchatPage />);
+  await screen.findByLabelText("What should we call you?");
+  fetchMock.mockResolvedValue(response({ error: "Unavailable" }, 502));
+  await submitIntake();
+  expect(await backupEmbed()).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(outage);
+});
+test("sends a request to the backup chat when support stopped being available", async () => {
+  render(<WebchatPage />);
+  await screen.findByLabelText("What should we call you?");
+  fetchMock.mockResolvedValueOnce(
+    response({ code: "UNAVAILABLE", error: "Unavailable" }, 503),
+  );
+  await submitIntake();
+  expect(await backupEmbed()).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    /can’t open new conversations/,
+  );
+});
+test("explains a rejected request without leaving for the backup chat", async () => {
+  render(<WebchatPage />);
+  await screen.findByLabelText("What should we call you?");
+  fetchMock.mockResolvedValueOnce(
+    response({ error: "Enter a name (1–32 characters)." }, 400),
+  );
+  await submitIntake();
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Enter a name (1–32 characters).",
+  );
+  expect(screen.getByLabelText("What should we call you?")).toBeVisible();
+  expect(screen.queryByTitle("Discord chat embed")).toBeNull();
+});
+test("lets the visitor try a failed opening again without rewriting it, or use the backup chat", async () => {
+  fetchMock.mockResolvedValue(response(state("FAILED")));
+  const view = render(<WebchatPage />);
+  await screen.findByRole("heading", {
+    name: "We couldn’t open your conversation",
+  });
+  expect(screen.queryByText(/Don’t submit/)).toBeNull();
+  view.unmount();
+
+  fetchMock.mockResolvedValue(response(state()));
+  render(<WebchatPage />);
+  await screen.findByLabelText("What should we call you?");
+  fetchMock.mockResolvedValue(response(state("FAILED")));
+  await submitIntake();
+  fetchMock.mockResolvedValue(response(state()));
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  expect(
+    await screen.findByLabelText("What’s going on? Give us the details!"),
+  ).toHaveValue("Feeling anxious");
+  expect(
+    screen.getByLabelText("What substance? How much taken? How long ago?"),
+  ).toHaveValue("Tea");
+  expect(
+    fetchMock.mock.calls.some(
+      (call) => call[1].body === JSON.stringify({ restart: true }),
+    ),
+  ).toBe(true);
+
+  fetchMock.mockResolvedValue(response(state("FAILED")));
+  fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Use the backup chat" }),
+  );
+  expect(await backupEmbed()).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(
+    /can’t see your earlier conversation/,
+  );
+});
+test("offers the backup chat when a conversation loses TripBot, and keeps trying", async () => {
+  jest.useFakeTimers();
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    render(<WebchatPage />);
+    await act(async () => {});
+    expect(screen.getByLabelText("Your message")).toBeVisible();
+    fetchMock.mockResolvedValue(response({ error: "Bad gateway" }, 502));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000 + 10000);
+    });
+    expect(
+      screen.queryByRole("button", { name: "Use the backup chat" }),
+    ).toBeNull();
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(20000);
+    });
+    expect(
+      screen.getByRole("button", { name: "Use the backup chat" }),
+    ).toBeVisible();
+    // The conversation stays, and comes back with TripBot.
+    expect(screen.getByLabelText("Your message")).toBeVisible();
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(30000);
+    });
+    expect(
+      screen.queryByRole("button", { name: "Use the backup chat" }),
+    ).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test("shows warm lines and Fireside before asking for support", async () => {

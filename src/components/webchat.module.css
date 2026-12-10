@@ -404,3 +404,15 @@
   background: var(--chat-hover);
   color: var(--chat-ink);
 }
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+/* The backup chat's embed fills this box (see .widgetbot in the global stylesheet) */
+.backup {
+  height: min(78dvh, 760px);
+  min-height: 460px;
+  margin-top: 16px;
+  border: 1px solid var(--chat-line);
+}

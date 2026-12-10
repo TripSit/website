@@ -10,7 +10,7 @@ import WebchatPage from "@/pages/webchat";
 const fetchMock = jest.fn();
 const state = (status = "NEW", messages: object[] = []) => ({
   status,
-  displayName: "Ally",
+  displayName: status === "NEW" ? null : "Ally",
   messages,
 });
 const response = (body: object, status = 200) => ({
@@ -19,6 +19,7 @@ const response = (body: object, status = 200) => ({
   json: async () => body,
 });
 beforeEach(() => {
+  localStorage.clear();
   fetchMock.mockReset();
   fetchMock.mockResolvedValue(response(state()));
   global.fetch = fetchMock;
@@ -204,4 +205,100 @@ test("keeps safety, finish guidance and intake above the conversation on resume"
   expect(
     screen.queryByRole("complementary", { name: "Other support options" }),
   ).not.toBeInTheDocument();
+});
+
+test("prefills a remembered name after an expired session is explicitly restarted", async () => {
+  localStorage.setItem("tripsit.webchat.displayName", "River");
+  fetchMock.mockResolvedValue(response({}, 401));
+  render(<WebchatPage />);
+  await screen.findByRole("heading", { name: "Your session has expired" });
+  expect(screen.getByRole("status")).toHaveTextContent("Session ended");
+  expect(screen.queryByText("Connecting…")).not.toBeInTheDocument();
+  fetchMock.mockResolvedValue(response(state()));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start a new conversation" }),
+  );
+  expect(await screen.findByLabelText("What should we call you?")).toHaveValue(
+    "River",
+  );
+  expect(
+    fetchMock.mock.calls.some(
+      (call) =>
+        call[0].endsWith("/session") &&
+        call[1].body === JSON.stringify({ restart: true }),
+    ),
+  ).toBe(true);
+  expect(screen.queryByRole("log")).not.toBeInTheDocument();
+});
+
+test("remembers the server-confirmed name and forgets it on conversation deletion", async () => {
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await screen.findByLabelText("Your message");
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBe("Ally");
+  fireEvent.click(screen.getByText("Privacy and your conversation"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete my conversation" }),
+  );
+  fetchMock.mockResolvedValueOnce(response({ deleted: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+  await screen.findByRole("heading", { name: "Conversation deleted" });
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBeNull();
+});
+
+test("still opens intake when browser storage is disabled", async () => {
+  const read = jest
+    .spyOn(Storage.prototype, "getItem")
+    .mockImplementation(() => {
+      throw new Error("Storage disabled");
+    });
+  const write = jest
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation(() => {
+      throw new Error("Storage disabled");
+    });
+  try {
+    render(<WebchatPage />);
+    expect(
+      await screen.findByLabelText("What should we call you?"),
+    ).toHaveValue("");
+    fireEvent.change(screen.getByLabelText("What should we call you?"), {
+      target: { value: "Ally" },
+    });
+    fireEvent.change(
+      screen.getByLabelText("What’s going on? Give us the details!"),
+      { target: { value: "Help" } },
+    );
+    fetchMock.mockResolvedValueOnce(response(state("OPEN")));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+    expect(await screen.findByRole("log")).toBeVisible();
+  } finally {
+    read.mockRestore();
+    write.mockRestore();
+  }
+});
+
+test("keeps the expired screen and saved name when restart fails", async () => {
+  localStorage.setItem("tripsit.webchat.displayName", "River");
+  fetchMock.mockResolvedValue(response({}, 401));
+  render(<WebchatPage />);
+  await screen.findByRole("heading", { name: "Your session has expired" });
+  fetchMock.mockResolvedValue(
+    response({ error: "Please wait before trying again." }, 429),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start a new conversation" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Please wait before trying again.",
+  );
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBe("River");
+  expect(
+    screen.queryByLabelText("What should we call you?"),
+  ).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Start a new conversation" }),
+    ).toBeEnabled(),
+  );
 });

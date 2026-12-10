@@ -25,8 +25,9 @@ class ChatError extends Error {
 }
 const nameKey = "tripsit.webchat.displayName";
 function readDisplayName(): string {
+  if (typeof window === "undefined") return "";
   try {
-    return globalThis.localStorage?.getItem(nameKey)?.slice(0, 32) ?? "";
+    return window.localStorage.getItem(nameKey)?.slice(0, 32) ?? "";
   } catch {
     return "";
   }

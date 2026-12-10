@@ -133,6 +133,7 @@ export default function Webchat() {
   const [displayName, setDisplayName] = useState(readDisplayName);
   const [requestCount, setRequestCount] = useState(0);
   const [shareContext, setShareContext] = useState(false);
+  const contextEnabled = useRef(false);
   const [pending, setPending] = useState<{
     requestId: string;
     text: string;
@@ -147,7 +148,7 @@ export default function Webchat() {
     if (!deleted.current) {
       availability.current = false;
       setChat(state);
-      setRequestCount(readRequestCount());
+      setRequestCount(contextEnabled.current ? readRequestCount() : 0);
       setConnected(true);
       if (state.displayName) {
         setDisplayName(state.displayName);
@@ -212,7 +213,7 @@ export default function Webchat() {
     const onPollFailure = (failure: unknown, initial: boolean): boolean => {
       if (cancelled || deleted.current) return false;
       setConnected(false);
-      setRequestCount(readRequestCount());
+      setRequestCount(contextEnabled.current ? readRequestCount() : 0);
       if (
         failure instanceof ChatError &&
         ["PAUSED", "BLOCKED"].includes(failure.code ?? "")
@@ -275,7 +276,14 @@ export default function Webchat() {
       log.current.scrollTop = log.current.scrollHeight;
   }, [chat?.messages]);
 
+  function chooseContext(enabled: boolean) {
+    contextEnabled.current = enabled;
+    setShareContext(enabled);
+    if (!enabled) rememberRequestCount(0);
+    setRequestCount(enabled ? readRequestCount() : 0);
+  }
   function recordRequest(state: ChatState, requestNumber: number) {
+    if (!contextEnabled.current) return;
     if (
       !["OPEN", "OWNED", "CLOSED", "RESOLVED", "ARCHIVED"].includes(
         state.status,
@@ -290,10 +298,12 @@ export default function Webchat() {
     event.preventDefault();
     if (busy) return;
     const data = new FormData(event.currentTarget);
-    const requestNumber = Math.min(
-      Math.max(requestCount, readRequestCount()) + 1,
-      maxRequestCount,
-    );
+    const requestNumber = shareContext
+      ? Math.min(
+          Math.max(requestCount, readRequestCount()) + 1,
+          maxRequestCount,
+        )
+      : 0;
     setBusy(true);
     setError("");
     try {
@@ -374,6 +384,8 @@ export default function Webchat() {
     try {
       const state = await api<ChatState>("/session", "POST", { restart: true });
       streamRevision.current += 1;
+      contextEnabled.current = false;
+      setShareContext(false);
       acceptState(state);
       setDraft("");
       setPending(null);
@@ -549,18 +561,27 @@ export default function Webchat() {
             disabled={busy}
           />
           <p className={styles.hint}>
-            Your name and messages are shared with TripSit volunteers in a
-            private Discord thread.
+            Your name, answers and messages are shared with TripSit volunteers
+            in a private Discord thread.{" "}
+            <Link href="/tripbot/privacy#Guest_webchat">Privacy policy</Link>.
           </p>
-          <label className={styles.contextOption}>
-            <input
-              type="checkbox"
-              checked={shareContext}
-              onChange={(event) => setShareContext(event.target.checked)}
-              disabled={busy}
-            />{" "}
-            Share my local time and browser request count (optional)
-          </label>
+          <div>
+            <label className={styles.contextOption}>
+              <input
+                type="checkbox"
+                checked={shareContext}
+                onChange={(event) => chooseContext(event.target.checked)}
+                aria-describedby="chat-context-help"
+                disabled={busy}
+              />{" "}
+              Share my local time and request count (optional)
+            </label>
+            <p id="chat-context-help" className={styles.hint}>
+              If you choose this, we save a resettable request count in this
+              browser and share it with volunteers along with your local time.
+              You can get help without sharing.
+            </p>
+          </div>
           <button type="submit" disabled={busy || !connected}>
             {busy ? "Opening your chat…" : "Ask for support"}
           </button>
@@ -606,12 +627,14 @@ export default function Webchat() {
               help. Don’t submit the request again.
             </p>
           )}
-          {["EXPIRED", "ARCHIVED"].includes(chat.status) && (
+          {["EXPIRED", "ARCHIVED", "CLOSED", "RESOLVED"].includes(
+            chat.status,
+          ) && (
             <div>
               <p>
-                {chat.status === "ARCHIVED"
-                  ? "This conversation is archived and read-only. Start a new request with fresh substance details and a new question."
-                  : "This conversation is no longer available. You can start a new request using your saved name."}
+                {chat.status === "EXPIRED"
+                  ? "This conversation is no longer available. You can start a new request using your saved name."
+                  : "This conversation is read-only. Start a new request with fresh substance details and a new question."}
               </p>
               <button
                 type="button"
@@ -725,9 +748,11 @@ export default function Webchat() {
             {"."}
           </p>
           <p>
-            Requests recorded in this browser: {requestCount}. You can reset
-            this count here; deleting your conversation also clears the saved
-            name and count. Sharing the count and local time is optional. The
+            {shareContext
+              ? `Opted-in requests recorded in this browser: ${requestCount}. `
+              : "The optional request count is only read or updated after you choose to share it. "}
+            Resetting clears the saved count and turns off saving and sharing.
+            Deleting your conversation also clears the saved name and count. The
             count is resettable browser history, not verified user history;
             local time uses your device setting. Clearing the count does not
             change previous Discord intakes, which follow the conversation
@@ -747,8 +772,7 @@ export default function Webchat() {
             className={styles.secondary}
             disabled={busy}
             onClick={() => {
-              setRequestCount(0);
-              rememberRequestCount(0);
+              chooseContext(false);
             }}
           >
             Reset request count

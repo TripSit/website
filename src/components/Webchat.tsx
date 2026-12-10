@@ -23,6 +23,23 @@ class ChatError extends Error {
     super(message);
   }
 }
+const nameKey = "tripsit.webchat.displayName";
+function readDisplayName(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(nameKey)?.slice(0, 32) ?? "";
+  } catch {
+    return "";
+  }
+}
+function rememberDisplayName(name: string) {
+  try {
+    if (name) localStorage.setItem(nameKey, name);
+    else localStorage.removeItem(nameKey);
+  } catch {
+    /* Browser storage can be disabled; chat must still work. */
+  }
+}
 const base = "/api/v2/webchat";
 const active = new Set(["OPEN", "OWNED"]);
 const statusText: Record<string, string> = {
@@ -75,6 +92,7 @@ export default function Webchat() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
+  const [displayName, setDisplayName] = useState(readDisplayName);
   const [pending, setPending] = useState<{
     requestId: string;
     text: string;
@@ -88,6 +106,10 @@ export default function Webchat() {
     if (!deleted.current) {
       setChat(state);
       setConnected(true);
+      if (state.displayName) {
+        setDisplayName(state.displayName);
+        rememberDisplayName(state.displayName);
+      }
     }
   }, []);
 
@@ -211,6 +233,25 @@ export default function Webchat() {
       setBusy(false);
     }
   }
+  async function restartConversation() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      acceptState(await api<ChatState>("/session", "POST", { restart: true }));
+      setDraft("");
+      setPending(null);
+      setRetry((value) => value + 1);
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "A new conversation could not be started. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   async function endConversation(remove = false) {
     setBusy(true);
     setError("");
@@ -218,6 +259,8 @@ export default function Webchat() {
       if (remove) {
         await api("/session", "DELETE");
         deleted.current = true;
+        rememberDisplayName("");
+        setDisplayName("");
         setChat({ status: "DELETED", displayName: null, messages: [] });
       } else acceptState(await api<ChatState>("/resolve", "POST", {}));
       setDraft("");
@@ -234,6 +277,9 @@ export default function Webchat() {
     }
   }
   const writable = chat && active.has(chat.status);
+  let connectionText = connected ? "Connected" : "Connecting…";
+  if (chat && ["EXPIRED", "DELETED"].includes(chat.status))
+    connectionText = "Session ended";
   let sendLabel = "Send message";
   if (pending) sendLabel = "Check delivery";
   if (busy) sendLabel = "Sending…";
@@ -254,9 +300,7 @@ export default function Webchat() {
           </h1>
           <p>One conversation with our volunteer support team.</p>
         </div>
-        <output className={styles.connection}>
-          {connected ? "Connected" : "Connecting…"}
-        </output>
+        <output className={styles.connection}>{connectionText}</output>
       </header>
       <aside className={styles.notice} aria-label="Before we talk">
         <p>
@@ -327,11 +371,17 @@ export default function Webchat() {
             <input
               id="chat-name"
               name="displayName"
-              autoComplete="off"
+              value={displayName}
+              onChange={(event) => setDisplayName(event.target.value)}
+              aria-describedby="chat-name-help"
+              autoComplete="nickname"
               maxLength={32}
               required
               disabled={busy}
             />
+            <p id="chat-name-help" className={styles.hint}>
+              This browser remembers your name for next time. You can change it.
+            </p>
             <label htmlFor="chat-triage">
               What substance? How much taken? How long ago?
             </label>
@@ -408,10 +458,19 @@ export default function Webchat() {
             </p>
           )}
           {chat.status === "EXPIRED" && (
-            <p>
-              This browser no longer has access to the conversation. Your chosen
-              name cannot be used to recover it.
-            </p>
+            <div>
+              <p>
+                This conversation is no longer available. You can start a new
+                request using your saved name.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void restartConversation()}
+              >
+                {busy ? "Starting…" : "Start a new conversation"}
+              </button>
+            </div>
           )}
           <div
             ref={log}
@@ -509,7 +568,9 @@ export default function Webchat() {
             Your conversation is stored in Discord and removed on TripSit’s
             support-ticket schedule, normally six days. TripBot stores your
             chosen name and session details, with a brief message cache. Losing
-            or clearing your browser session removes your access.{" "}
+            or clearing your browser session removes your access. Your chosen
+            name is also saved in this browser for future requests; deleting
+            your conversation clears it.{" "}
             <a href="https://wiki.tripsit.me/wiki/Privacy_Policy">
               Privacy policy
             </a>

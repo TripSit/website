@@ -77,3 +77,9 @@ credentials are not part of the website). It refuses production/other guilds and
 removes its temporary resources. On 2026-12-09 webhook posting succeeded in private,
 archived, and locked/archived threads; backend session authorization therefore
 enforces closure independently of Discord thread locking.
+
+The browser remembers only the server-confirmed display name in local storage
+for future requests. Conversation deletion clears that preference. Expired
+sessions offer an explicit new conversation with the name prefilled; the name
+never grants access to an old conversation. Storage restrictions do not prevent
+chat use. UAT ticket retention remains 15/30 minutes from creation.

@@ -129,12 +129,28 @@ function TimelinePreview() {
               y1="0"
               y2="1"
             >
-              <stop offset="0%" stopColor="#a06bff" stopOpacity="0.35" />
-              <stop offset="100%" stopColor="#a06bff" stopOpacity="0" />
+              <stop
+                offset="0%"
+                style={{ stopColor: "var(--violet)" }}
+                stopOpacity="0.35"
+              />
+              <stop
+                offset="100%"
+                style={{ stopColor: "var(--violet)" }}
+                stopOpacity="0"
+              />
             </linearGradient>
             <linearGradient id="reflect-fill-cyan" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#46d8ec" stopOpacity="0.3" />
-              <stop offset="100%" stopColor="#46d8ec" stopOpacity="0" />
+              <stop
+                offset="0%"
+                style={{ stopColor: "var(--cyan)" }}
+                stopOpacity="0.3"
+              />
+              <stop
+                offset="100%"
+                style={{ stopColor: "var(--cyan)" }}
+                stopOpacity="0"
+              />
             </linearGradient>
           </defs>
           <line x1="10" y1="160" x2="310" y2="160" className="stroke-line" />

@@ -1,29 +1,31 @@
 .button,
 .primary {
   appearance: none;
-  border: 1px solid #2a3152;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 9px 15px;
   font: inherit;
   font-size: 14px;
   line-height: 1.5;
   cursor: pointer;
-  transition: background-color 150ms, opacity 150ms;
+  transition:
+    background-color 150ms,
+    opacity 150ms;
 }
 
 .button {
   background: transparent;
-  color: #e9ecfb;
+  color: var(--ink);
 }
 
 .button:hover:enabled {
-  background: #2a3152;
+  background: var(--line);
 }
 
 .primary {
-  background: #46d8ec;
-  border-color: #46d8ec;
-  color: #0b0e1a;
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: var(--night);
 }
 
 .button:disabled,
@@ -35,7 +37,7 @@
 .button:focus-visible,
 .primary:focus-visible,
 .field:focus-visible {
-  outline: 2px solid #46d8ec;
+  outline: 2px solid var(--cyan);
   outline-offset: 3px;
 }
 
@@ -43,10 +45,10 @@
   display: block;
   width: 100%;
   resize: vertical;
-  border: 1px solid #2a3152;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #0b0e1a;
-  color: #e9ecfb;
+  background: var(--night);
+  color: var(--ink);
   padding: 12px;
   font: inherit;
   line-height: 1.5;
@@ -56,4 +58,3 @@
   padding: 0;
   overflow: visible;
 }
-

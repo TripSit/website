@@ -10,15 +10,16 @@
 @import "tailwindcss/utilities.css";
 
 @theme inline {
-  /* Night palette anchored to the TripSit logo (violet/cyan glitch) */
-  --color-night: #0b0e1a;
-  --color-surface: #141930;
-  --color-line: #2a3152;
-  --color-ink: #e9ecfb;
-  --color-mute: #9aa3c7;
-  --color-violet: #a06bff;
-  --color-cyan: #46d8ec;
-  --color-amber: #f2b94b;
+  /* The site palette, anchored to the TripSit logo's violet/cyan glitch. Its values change
+   * with the theme (below), so every bg-night, text-ink and so on follows it. */
+  --color-night: var(--night);
+  --color-surface: var(--surface);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-violet: var(--violet);
+  --color-cyan: var(--cyan);
+  --color-amber: var(--amber);
 
   --font-display: var(--font-space-grotesk), "Futura", sans-serif;
   --font-body: var(--font-inter), "Futura", sans-serif;
@@ -29,6 +30,73 @@
   --animate-spinner-slow: spin 1.5s linear infinite;
 }
 
+/*
+ * Light and dark themes (#76). src/utils/theme.ts sets data-theme on <html> before the page
+ * draws: the visitor's choice from the header's switch, or else their device's setting.
+ * Without JavaScript the page stays dark.
+ *
+ * In the light theme the roles keep their meaning: night is the page, surface a card, ink the
+ * text. The accents are darker so they read as text on a light page, and night, now light,
+ * still reads on them (bg-violet text-night). Every text colour here is at least 5:1.
+ *
+ * The --base-* colours are the Bootswatch Cyborg ones the older pages use (base.css, the ban
+ * appeal page); --raised and --raised-link are the factsheet cards' (DrugInfo).
+ */
+:root,
+[data-theme="dark"] {
+  --night: #0b0e1a;
+  --surface: #141930;
+  --line: #2a3152;
+  --ink: #e9ecfb;
+  --mute: #9aa3c7;
+  --violet: #a06bff;
+  --cyan: #46d8ec;
+  --amber: #f2b94b;
+
+  --base-text: #adafae;
+  --base-muted: rgba(173, 175, 174, 0.75);
+  --base-heading: #fff;
+  --base-link: #2a9fd6;
+  --base-link-hover: #227fab;
+  --base-code: #e83e8c;
+  --base-card: #282828;
+  --base-card-alt: #222;
+  --base-danger: #c00;
+  --base-warning: #f80;
+  --base-success: #77b300;
+
+  --raised: #141a2e;
+  --raised-link: #8ab4f8;
+}
+[data-theme="light"] {
+  --night: #f5f6fb;
+  --surface: #ffffff;
+  --line: #c8cee3;
+  --ink: #141930;
+  --mute: #4b5478;
+  --violet: #6a3fd0;
+  --cyan: #0a6f80;
+  --amber: #875700;
+
+  --base-text: #4a4e57;
+  --base-muted: rgba(74, 78, 87, 0.85);
+  --base-heading: #141930;
+  --base-link: #1f6fb0;
+  --base-link-hover: #185a8f;
+  --base-code: #b0306e;
+  --base-card: #ffffff;
+  --base-card-alt: #eef0f6;
+  --base-danger: #c00;
+  --base-warning: #9a4f00;
+  --base-success: #3f6b00;
+
+  --raised: #ffffff;
+  --raised-link: #1f5fa8;
+}
+
+/* light:hidden, light:block and so on, for what can't follow the palette (the logo image). */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
 /* The header is fixed and 5rem (h-20) tall: keep /#faq, /#contact and the other in-page links from
  * scrolling their heading underneath it. */
 html {
@@ -36,7 +104,7 @@ html {
 }
 
 body {
-  background-color: #0b0e1a;
+  background-color: var(--night);
 }
 
 /*

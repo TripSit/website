@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import React, { ReactNode } from "react";
 import AccordionSection, { Accordion } from "../components/AccordionSection";
@@ -26,6 +26,7 @@ import mapsLogo from "../../public/assets/img/logos/maps.png";
 import dancesafeLogo from "../../public/assets/img/logos/dancesafeYellow.png";
 import comboChart from "../../public/assets/img/comboChart.png";
 import logo from "../../public/assets/img/logo.png";
+import logoLight from "../../public/assets/img/logo-light.png";
 import Ghost from "../components/Ghost";
 import Particles from "../components/Particles";
 import Counter from "../components/Counter";
@@ -40,7 +41,7 @@ import { BiDiscord, BiEnvelope, BxCheckDouble } from "../components/icons";
 
 const accordionItemClassNames = {
   // hairline divider, drawn as a box-shadow
-  base: "shadow-[0_1px_0_0_rgba(42,49,82,0.6)] last:shadow-none",
+  base: "shadow-[0_1px_0_0_color-mix(in_srgb,var(--line)_60%,transparent)] last:shadow-none",
   // flex collapses the h2 heading slot to the trigger height (the base
   // heading font-size otherwise adds a phantom line box)
   heading: "m-0 flex",
@@ -217,7 +218,13 @@ const resources = [
   },
 ];
 
-const friends = [
+// tone: a logo drawn light on a clear background, darkened in the light theme so it shows (#76).
+const friends: {
+  href: string;
+  title: string;
+  img: StaticImageData;
+  tone?: string;
+}[] = [
   { href: "https://maps.org/", title: "MAPS", img: mapsLogo },
   { href: "https://bluelight.org/xf/", title: "Bluelight", img: bluelightLogo },
   {
@@ -225,7 +232,12 @@ const friends = [
     title: "Subjective Effect Index",
     img: seiLogo,
   },
-  { href: "https://dancesafe.org/", title: "DanceSafe", img: dancesafeLogo },
+  {
+    href: "https://dancesafe.org/",
+    title: "DanceSafe",
+    img: dancesafeLogo,
+    tone: "light:brightness-50",
+  },
   {
     href: "https://psychonautwiki.org/wiki/Main_Page",
     title: "PsychonautWiki",
@@ -337,7 +349,16 @@ export default function Home({
                 src={logo}
                 alt="TripSit"
                 preload
-                className="mx-auto h-auto w-60 max-w-full md:w-80"
+                className="mx-auto h-auto w-60 max-w-full md:w-80 light:hidden"
+                sizes="(min-width: 768px) 320px, 240px"
+              />
+              {/* The light theme's copy, with a dark fill (#76). Lazy, so it isn't fetched
+                  while it's hidden, and fetched first when it shows. */}
+              <Image
+                src={logoLight}
+                alt="TripSit"
+                fetchPriority="high"
+                className="mx-auto hidden h-auto w-60 max-w-full md:w-80 light:inline"
                 sizes="(min-width: 768px) 320px, 240px"
               />
             </h1>
@@ -608,7 +629,7 @@ export default function Home({
                     <Image
                       src={friend.img}
                       alt={friend.title}
-                      className="h-10 w-auto opacity-60 grayscale transition hover:opacity-100 hover:grayscale-0 md:h-12"
+                      className={`h-10 w-auto opacity-60 grayscale transition hover:opacity-100 hover:grayscale-0 md:h-12 ${friend.tone ?? ""}`}
                       sizes={`${Math.ceil((48 * friend.img.width) / friend.img.height)}px`}
                     />
                   </Tooltip>

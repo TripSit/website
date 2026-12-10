@@ -2,7 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import logo from "../../public/assets/img/logo.png";
+import logoLight from "../../public/assets/img/logo-light.png";
 import ProfileButton from "./ProfileButton";
+import ThemeSwitch from "./ThemeSwitch";
 import { solidButton } from "./buttonClasses";
 import { envOrDefault } from "../utils/envOrDefault";
 import { BiChevronDown, BiList, BiXLg } from "./icons";
@@ -212,12 +214,10 @@ function NavAnchor({
   );
 }
 
-// No Tailwind preflight in this project, so <button> needs its UA chrome
-// stripped explicitly to look like the sibling links
-const buttonReset =
-  "appearance-none [background:none] [border:none] [font:inherit]";
+// The desktop row has to fit nine links, two buttons, the theme switch and the profile button
+// in 1280px (max-w-7xl), so the links are close together and the nav only shows from xl.
 const topLinkClass =
-  "whitespace-nowrap rounded-lg px-4 py-2 text-sm text-mute transition hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
+  "whitespace-nowrap rounded-lg px-2 py-2 text-sm text-mute transition hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 const panelLinkClass =
   "block rounded-md px-2 py-1.5 text-sm text-ink transition hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 
@@ -281,23 +281,30 @@ function Header() {
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-50 border-b border-line/60 bg-night/85 text-ink backdrop-blur">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-6 px-12">
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-6 px-12 xl:px-6">
           <Link href="/" className="shrink-0" onClick={closeAll}>
             {/* 36px tall is about 102px wide. Without sizes, Next serves its 3840px
                 variant (109 KB) for this; it's at the top of every page, so load it
-                eagerly too. */}
+                eagerly too. The light theme's copy has a dark fill (#76); it's lazy, so it
+                isn't fetched while it's hidden. */}
             <Image
               src={logo}
               alt="TripSit home"
-              className="h-9 w-auto"
+              className="h-9 w-auto light:hidden"
               sizes="102px"
               loading="eager"
+            />
+            <Image
+              src={logoLight}
+              alt="TripSit home"
+              className="hidden h-9 w-auto light:inline"
+              sizes="102px"
             />
           </Link>
 
           {/* Desktop nav */}
           <nav
-            className="relative hidden items-center lg:flex"
+            className="relative hidden items-center xl:flex"
             aria-label="Main"
           >
             {directLinks.map((link) => (
@@ -321,7 +328,7 @@ function Header() {
               >
                 <button
                   type="button"
-                  className={`${buttonReset} ${topLinkClass} inline-flex cursor-pointer items-center gap-1.5`}
+                  className={`${topLinkClass} inline-flex cursor-pointer items-center gap-1.5`}
                   aria-expanded={openMenu === menu.label}
                   onClick={() => toggleMenu(menu.label)}
                 >
@@ -382,10 +389,11 @@ function Header() {
             >
               Get Help Now
             </Link>
+            <ThemeSwitch />
             <ProfileButton />
             <button
               type="button"
-              className={`${buttonReset} cursor-pointer rounded-lg p-2 text-2xl leading-none text-ink transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan lg:hidden`}
+              className={`cursor-pointer rounded-lg p-2 text-2xl leading-none text-ink transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan xl:hidden`}
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? "Close menu" : "Open menu"}
               onClick={() => setMobileOpen(!mobileOpen)}
@@ -401,7 +409,7 @@ function Header() {
       {mobileOpen && (
         <nav
           aria-label="Mobile"
-          className="fixed inset-x-0 bottom-0 top-20 z-40 overflow-y-auto border-t border-line/60 bg-night px-12 pb-16 pt-6 text-ink lg:hidden"
+          className="fixed inset-x-0 bottom-0 top-20 z-40 overflow-y-auto border-t border-line/60 bg-night px-12 pb-16 pt-6 text-ink xl:hidden"
         >
           <div className="mb-6 flex gap-4 md:hidden">
             <Link

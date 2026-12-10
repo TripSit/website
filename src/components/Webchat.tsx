@@ -171,6 +171,7 @@ export default function Webchat() {
       return;
     const source = new EventSource(`${base}/events`);
     let reconnect: ReturnType<typeof setTimeout> | undefined;
+    const reopen = () => setStreamAttempt((value) => value + 1);
     source.addEventListener("state", (event) => {
       try {
         const state = JSON.parse(
@@ -193,10 +194,7 @@ export default function Webchat() {
       streamConnected.current = false;
       if (!deleted.current) setRetry((value) => value + 1);
       if (source.readyState === EventSource.CLOSED && !reconnect)
-        reconnect = setTimeout(
-          () => setStreamAttempt((value) => value + 1),
-          10000,
-        );
+        reconnect = setTimeout(reopen, 10000);
     };
     return () => {
       streamConnected.current = false;
@@ -554,7 +552,7 @@ export default function Webchat() {
               checked={shareContext}
               onChange={(event) => setShareContext(event.target.checked)}
               disabled={busy}
-            />
+            />{" "}
             Share my local time and browser request count (optional)
           </label>
           <button type="submit" disabled={busy || !connected}>

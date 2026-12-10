@@ -346,13 +346,16 @@ export default function PrivacyPage() {
         discussion threads are excluded. Discord stores the conversation.
         TripBot stores a hashed browser session, chosen name, ticket references,
         and delivery IDs, and briefly caches messages in memory. The browser
-        remembers your name and a resettable request count locally. You may
-        optionally share the browser request number and local time with helpers;
-        these are browser-reported context, not verified user history. Shared
-        snapshots remain with the conversation even after you reset the count.
-        Webchat offers access and deletion controls. Guest metadata and support
-        threads follow the ticket retention schedule (six days in production),
-        subject to cleanup delays described above.
+        remembers your name locally. Optional extra context is off by default:
+        enabling it lets the browser read and update a resettable count of
+        opted-in requests, and share that count and your local time with
+        helpers. Disabling the option or resetting the count clears it and stops
+        future saving and sharing; these are browser-reported context, not
+        verified user history. Shared snapshots remain with the conversation
+        even after you reset the count. Webchat offers access and deletion
+        controls. Guest metadata and support threads follow the ticket retention
+        schedule (six days in production), subject to cleanup delays described
+        above.
       </p>
 
       <p>

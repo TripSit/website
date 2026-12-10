@@ -321,7 +321,7 @@ test("counts confirmed requests locally and shares context only when selected", 
       { target: { value: "Help" } },
     );
     const share = screen.getByRole("checkbox", {
-      name: /Share my local time and browser request count/,
+      name: /Share my local time and request count/,
     });
     expect(share).not.toBeChecked();
     fireEvent.click(share);
@@ -362,6 +362,11 @@ test("counts a confirmed request once after a lost submit response", async () =>
   fireEvent.change(
     screen.getByLabelText("What’s going on? Give us the details!"),
     { target: { value: "Help" } },
+  );
+  fireEvent.click(
+    screen.getByRole("checkbox", {
+      name: /Share my local time and request count/,
+    }),
   );
   fetchMock
     .mockRejectedValueOnce(new Error("Response lost"))
@@ -636,37 +641,40 @@ test("does not let an older in-flight poll replace a newer streamed reply", asyn
   }
 });
 
-test("starts archived conversations with a saved name and empty intake fields", async () => {
-  fetchMock.mockResolvedValue(
-    response({
-      ...state("ARCHIVED"),
-      intake: { triage: "Previous substance", intro: "Previous question" },
-    }),
-  );
-  render(<WebchatPage />);
-  await screen.findByRole("heading", { name: "Conversation archived" });
-  expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
-  fetchMock.mockResolvedValue(response(state()));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Start a new conversation" }),
-  );
-  expect(await screen.findByLabelText("What should we call you?")).toHaveValue(
-    "Ally",
-  );
-  expect(
-    screen.getByLabelText("What substance? How much taken? How long ago?"),
-  ).toHaveValue("");
-  expect(
-    screen.getByLabelText("What’s going on? Give us the details!"),
-  ).toHaveValue("");
-  expect(
-    screen.getByLabelText("What’s going on? Give us the details!"),
-  ).toBeRequired();
-  expect(screen.queryByRole("log")).not.toBeInTheDocument();
-  expect(
-    fetchMock.mock.calls.some((call) => call[0].endsWith("/request")),
-  ).toBe(false);
-});
+test.each(["ARCHIVED", "CLOSED", "RESOLVED"])(
+  "restarts %s conversations with a saved name and empty intake fields",
+  async (status) => {
+    fetchMock.mockResolvedValue(
+      response({
+        ...state(status),
+        intake: { triage: "Previous substance", intro: "Previous question" },
+      }),
+    );
+    render(<WebchatPage />);
+    await screen.findByRole("button", { name: "Start a new conversation" });
+    expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
+    fetchMock.mockResolvedValue(response(state()));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Start a new conversation" }),
+    );
+    expect(
+      await screen.findByLabelText("What should we call you?"),
+    ).toHaveValue("Ally");
+    expect(
+      screen.getByLabelText("What substance? How much taken? How long ago?"),
+    ).toHaveValue("");
+    expect(
+      screen.getByLabelText("What’s going on? Give us the details!"),
+    ).toHaveValue("");
+    expect(
+      screen.getByLabelText("What’s going on? Give us the details!"),
+    ).toBeRequired();
+    expect(screen.queryByRole("log")).not.toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some((call) => call[0].endsWith("/request")),
+    ).toBe(false);
+  },
+);
 
 test("offers the shared theme switch without losing a drafted message", async () => {
   document.documentElement.dataset.theme = "light";
@@ -681,4 +689,58 @@ test("offers the shared theme switch without losing a drafted message", async ()
   fireEvent.click(screen.getByRole("button", { name: "Use the light theme" }));
   expect(document.documentElement.dataset.theme).toBe("light");
   delete document.documentElement.dataset.theme;
+});
+
+test("does not read, save, or share optional context before opt-in", async () => {
+  const key = "tripsit.webchat.requestCount";
+  localStorage.setItem(key, "7");
+  const reads = jest.spyOn(Storage.prototype, "getItem");
+  const writes = jest.spyOn(Storage.prototype, "setItem");
+  const clock = jest.spyOn(Date.prototype, "getTimezoneOffset");
+  try {
+    render(<WebchatPage />);
+    fireEvent.change(await screen.findByLabelText("What should we call you?"), {
+      target: { value: "Ally" },
+    });
+    const choice = screen.getByRole("checkbox", {
+      name: /Share my local time and request count/,
+    });
+    expect(choice).toBeVisible();
+    expect(choice).not.toBeChecked();
+    expect(choice.closest("details")).toBeNull();
+    fireEvent.change(
+      screen.getByLabelText("What’s going on? Give us the details!"),
+      { target: { value: "Help" } },
+    );
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+    await screen.findByLabelText("Your message");
+    expect(reads).not.toHaveBeenCalledWith(key);
+    expect(writes.mock.calls.some(([storedKey]) => storedKey === key)).toBe(
+      false,
+    );
+    expect(clock).not.toHaveBeenCalled();
+    const body = JSON.parse(
+      fetchMock.mock.calls.find((call) => call[0].endsWith("/request"))[1].body,
+    );
+    expect(body).not.toHaveProperty("browserContext");
+  } finally {
+    reads.mockRestore();
+    writes.mockRestore();
+    clock.mockRestore();
+  }
+});
+
+test("withdrawing optional context clears the saved count", async () => {
+  localStorage.setItem("tripsit.webchat.requestCount", "3");
+  render(<WebchatPage />);
+  await screen.findByLabelText("What should we call you?");
+  const choice = screen.getByRole("checkbox", {
+    name: /Share my local time and request count/,
+  });
+  fireEvent.click(choice);
+  expect(choice).toBeChecked();
+  fireEvent.click(choice);
+  expect(choice).not.toBeChecked();
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
 });

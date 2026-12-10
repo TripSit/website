@@ -18,19 +18,25 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   const state = {
     status: "NEW",
-    displayName: "Browser test",
+    displayName: null,
     messages: [],
-    intake: {
-      triage: "Tea",
-      intro: "Feeling anxious and looking for someone to talk to.",
-    },
+    intake: null,
   };
   await page.setRequestInterception(true);
   page.on("request", async (request) => {
     const url = new URL(request.url());
     if (!url.pathname.startsWith("/api/v2/webchat")) return request.continue();
     if (url.pathname.endsWith("/request")) {
+      const body = JSON.parse(request.postData());
+      assert.deepEqual(Object.keys(body.browserContext).sort(), [
+        "requestNumber",
+        "utcOffsetMinutes",
+      ]);
+      assert.equal(body.browserContext.requestNumber, 1);
+      assert.ok(Number.isInteger(body.browserContext.utcOffsetMinutes));
       state.status = "OPEN";
+      state.displayName = body.displayName;
+      state.intake = { triage: body.triage, intro: body.intro };
       state.messages = [
         {
           id: "1",
@@ -84,13 +90,18 @@ try {
   }
   await page.type("#chat-name", "Browser test");
   await page.type("#chat-intro", "Synthetic UI test; no support needed.");
+  await page.click('input[type="checkbox"]');
   await page.click('button[type="submit"]');
   await page.waitForSelector("#chat-message");
   await page.click("details summary");
   assert.ok(
-    (await page.content()).includes(
-      "Feeling anxious and looking for someone to talk to.",
+    (await page.content()).includes("Synthetic UI test; no support needed."),
+  );
+  assert.equal(
+    await page.evaluate(() =>
+      localStorage.getItem("tripsit.webchat.requestCount"),
     ),
+    "1",
   );
   await page.type("#chat-message", "Thanks for being here.");
   await page.click('button[type="submit"]');

@@ -232,6 +232,7 @@ test("prefills a remembered name after an expired session is explicitly restarte
 });
 
 test("remembers the server-confirmed name and forgets it on conversation deletion", async () => {
+  localStorage.setItem("tripsit.webchat.requestCount", "4");
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
   await screen.findByLabelText("Your message");
@@ -244,6 +245,7 @@ test("remembers the server-confirmed name and forgets it on conversation deletio
   fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
   await screen.findByRole("heading", { name: "Conversation deleted" });
   expect(localStorage.getItem("tripsit.webchat.displayName")).toBeNull();
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
 });
 
 test("still opens intake when browser storage is disabled", async () => {
@@ -301,4 +303,67 @@ test("keeps the expired screen and saved name when restart fails", async () => {
       screen.getByRole("button", { name: "Start a new conversation" }),
     ).toBeEnabled(),
   );
+});
+
+test("counts confirmed requests locally and shares context only when selected", async () => {
+  localStorage.setItem("tripsit.webchat.requestCount", "3");
+  const offset = jest
+    .spyOn(Date.prototype, "getTimezoneOffset")
+    .mockReturnValue(300);
+  try {
+    render(<WebchatPage />);
+    fireEvent.change(await screen.findByLabelText("What should we call you?"), {
+      target: { value: "Ally" },
+    });
+    fireEvent.change(
+      screen.getByLabelText("What’s going on? Give us the details!"),
+      { target: { value: "Help" } },
+    );
+    const share = screen.getByRole("checkbox", { name: /Share request #4/ });
+    expect(share).not.toBeChecked();
+    fireEvent.click(share);
+    fetchMock.mockResolvedValueOnce(response(state("OPEN")));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+    await screen.findByRole("log");
+    expect(
+      JSON.parse(
+        fetchMock.mock.calls.find((call) => call[0].endsWith("/request"))[1]
+          .body,
+      ).browserContext,
+    ).toEqual({ requestNumber: 4, utcOffsetMinutes: 300 });
+    expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("4");
+    fireEvent.click(screen.getByText("Privacy and your conversation"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset request count" }),
+    );
+    expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
+    expect(screen.getByRole("log")).toBeVisible();
+  } finally {
+    offset.mockRestore();
+  }
+});
+
+test("does not increment the browser counter when resuming an existing chat", async () => {
+  localStorage.setItem("tripsit.webchat.requestCount", "4");
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await screen.findByRole("log");
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("4");
+});
+
+test("counts a confirmed request once after a lost submit response", async () => {
+  render(<WebchatPage />);
+  fireEvent.change(await screen.findByLabelText("What should we call you?"), {
+    target: { value: "Ally" },
+  });
+  fireEvent.change(
+    screen.getByLabelText("What’s going on? Give us the details!"),
+    { target: { value: "Help" } },
+  );
+  fetchMock
+    .mockRejectedValueOnce(new Error("Response lost"))
+    .mockResolvedValue(response(state("OPEN")));
+  fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
+  await screen.findByRole("log");
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("1");
 });

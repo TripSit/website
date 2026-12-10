@@ -103,7 +103,9 @@ node scripts/verify-webchat-browser.mjs
 ```
 
 The script intercepts chat API requests with synthetic replies, tests intake,
-send, and resolve, checks horizontal overflow at 320, 390, 768, 1024, and 1440px,
+a volunteer's link, send, a resolved chat that stays open, resolve, paused and
+blocked states, and the WidgetBot backup chat when TripBot is unavailable or
+unreachable, checks horizontal overflow at 320, 390, 768, 1024, and 1440px,
 and captures screenshots in a new private temporary directory whose path is
 printed on completion. Mobile and desktop screenshots were visually inspected.
 `WEBCHAT_TEST_ORIGIN` can select another localhost port.

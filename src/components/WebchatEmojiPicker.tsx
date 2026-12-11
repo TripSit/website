@@ -33,7 +33,7 @@ export default function WebchatEmojiPicker({
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDialogElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
 
@@ -98,11 +98,12 @@ export default function WebchatEmojiPicker({
         <BiEmojiSmile />
       </button>
       {open && (
-        <div
+        // Not modal: the visitor can still read the conversation while picking.
+        <dialog
+          open
           id="chat-emoji"
           ref={panel}
           className={styles.emojiPanel}
-          role="dialog"
           aria-label="Emoji"
         >
           <input
@@ -134,7 +135,7 @@ export default function WebchatEmojiPicker({
           {groups.length === 0 && (
             <p className={styles.hint}>No emoji match “{query.trim()}”.</p>
           )}
-        </div>
+        </dialog>
       )}
     </div>
   );

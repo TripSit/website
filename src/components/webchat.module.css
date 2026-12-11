@@ -469,8 +469,11 @@
 }
 .emojiPanel {
   position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
+  /* Undo the browser's centring of a dialog. */
+  inset: auto 0 calc(100% + 8px) auto;
+  height: auto;
+  margin: 0;
+  color: inherit;
   z-index: 10;
   width: min(340px, calc(100vw - 32px));
   max-height: 320px;

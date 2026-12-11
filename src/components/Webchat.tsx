@@ -728,6 +728,18 @@ export default function Webchat() {
       setError(failure instanceof Error ? failure.message : cannotConnect);
     }
   }
+  // Deleting cleared the session cookie, so this only goes back to the form: as on a first visit, nothing is
+  // created until the visitor asks for support.
+  function startAfterDeletion() {
+    deleted.current = false;
+    haveSession.current = false;
+    streamRevision.current += 1;
+    setRetryIntake(null);
+    setSessionData(null);
+    setError("");
+    setChat({ status: "NEW", displayName: null, messages: [] });
+    setRetry((value) => value + 1);
+  }
   async function endConversation(remove = false) {
     setBusy(true);
     setError("");
@@ -1008,6 +1020,17 @@ export default function Webchat() {
                 </button>
               </div>
             )}
+          {chat.status === "DELETED" && (
+            <div>
+              <p>
+                Your conversation was deleted. If you’d like to talk again, you
+                can start a new one.
+              </p>
+              <button type="button" onClick={startAfterDeletion}>
+                Start a new conversation
+              </button>
+            </div>
+          )}
           <div
             ref={log}
             className={styles.messages}

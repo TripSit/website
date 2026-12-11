@@ -543,6 +543,41 @@ test("remembers the server-confirmed name and forgets it on conversation deletio
   expect(localStorage.getItem("tripsit.webchat.displayName")).toBeNull();
   expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
 });
+test("lets the visitor start again after deleting, without creating a session until they ask", async () => {
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await screen.findByLabelText("Your message");
+  fireEvent.click(screen.getByText("Privacy and your conversation"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete my conversation" }),
+  );
+  fetchMock.mockResolvedValueOnce(response({ deleted: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+  await screen.findByRole("heading", { name: "Conversation deleted" });
+
+  fetchMock.mockClear();
+  fetchMock.mockResolvedValue(response(state()));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start a new conversation" }),
+  );
+  expect(await screen.findByLabelText("What should we call you?")).toHaveValue(
+    "",
+  );
+  await waitFor(() =>
+    expect(fetchMock.mock.calls.map((call) => call[1].method)).toEqual(["GET"]),
+  );
+
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValue(response(state("OPEN")));
+  await submitIntake();
+  await screen.findByRole("log");
+  expect(
+    fetchMock.mock.calls
+      .filter((call) => call[1].method === "POST")
+      .map((call) => call[0]),
+  ).toEqual(["/api/v2/webchat/session", "/api/v2/webchat/request"]);
+});
 
 test("still opens intake when browser storage is disabled", async () => {
   const read = jest

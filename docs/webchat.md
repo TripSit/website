@@ -64,8 +64,10 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
   copy to download, and explicit conversation deletion with confirmation. The
   confirmation says that deletion removes the conversation, name and browser
   access, while the support team's own notes are kept for moderation until the
-  normal schedule removes them. Staff coordination threads are never sent to
-  the browser.
+  normal schedule removes them. Afterwards “Start a new conversation” goes back
+  to the request form; as on a first visit, no session is created until the
+  visitor asks for support. Staff coordination threads are never sent to the
+  browser.
 
 ## Backup chat
 

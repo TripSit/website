@@ -56,6 +56,10 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
   message box is refused with an explanation (text pasted alongside a picture
   still pastes), and pictures are never shown on a visitor's own messages.
   TripBot enforces this too: it only ever posts a guest's text.
+- Enter sends a message and Shift+Enter starts a new line, as in most chats
+  (the hint under the box says so, except on touch screens, where the
+  keyboard shows a Send key). Enter still works for an input method that is
+  composing text, and does nothing while there is nothing to send.
 - An emoji button beside the message box opens a searchable picker of about a
   hundred emoji, inserted at the cursor. It's built in: no library and nothing
   loaded from elsewhere.

@@ -193,7 +193,16 @@ try {
     await page.$eval("#chat-message", (box) => box.value),
     "Thanks for being here. 💚",
   );
-  await page.click('button[type="submit"]');
+  // Shift+Enter starts a new line, and Enter sends.
+  await page.keyboard.down("Shift");
+  await page.keyboard.press("Enter");
+  await page.keyboard.up("Shift");
+  await page.keyboard.type("Second line.");
+  assert.equal(
+    await page.$eval("#chat-message", (box) => box.value),
+    "Thanks for being here. 💚\nSecond line.",
+  );
+  await page.keyboard.press("Enter");
   await page.waitForFunction(() =>
     document
       .querySelector('[role="log"]')

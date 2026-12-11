@@ -621,9 +621,8 @@
   min-height: 48px;
   max-height: 40dvh;
   border-radius: 16px;
+  /* Webchat.tsx sets its height to fit the message, up to this. */
   resize: none;
-  /* Grows with the message where supported; elsewhere it stays two lines and scrolls. */
-  field-sizing: content;
 }
 .shell .composeRow button {
   align-self: flex-end;

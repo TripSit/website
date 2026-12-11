@@ -69,7 +69,8 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
   substance questions side by side on wider screens. The conversation is one
   card: its status and “I’m good now!” at the top, volunteers' messages on the
   left and the visitor's on the right as chat bubbles, and the message box
-  along the bottom, which grows with the message in browsers that support it.
+  along the bottom, which grows with the message up to about a third of the
+  screen and then scrolls.
 - An emoji button beside the message box opens a searchable picker of about a
   hundred emoji, inserted at the cursor. It's built in: no library and nothing
   loaded from elsewhere.

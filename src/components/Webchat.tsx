@@ -3,6 +3,7 @@ import {
   SubmitEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -423,11 +424,11 @@ function ChatHeader({
           />
         </Link>
         <div className={styles.headerControls}>
-          {connection && (
+          {connection ? (
             <output className={styles.connection} data-tone={connection.tone}>
               <span>{connection.text}</span>
             </output>
-          )}
+          ) : null}
           <WebchatResources />
           <ThemeSwitch className={styles.themeSwitch} />
         </div>
@@ -880,6 +881,14 @@ export default function Webchat() {
     }
   }
   const writable = canWrite(chat);
+  // The message box grows with the message, up to its CSS max-height, and then scrolls.
+  useLayoutEffect(() => {
+    const box = composer.current;
+    if (!box) return;
+    box.style.height = "auto";
+    const height = box.scrollHeight + box.offsetHeight - box.clientHeight;
+    if (box.scrollHeight > 0) box.style.height = `${String(height)}px`;
+  }, [draft, writable]);
   const connectionText = connectionLabel(chat?.status, connected);
   const canSend = !busy && connected && Boolean(pending || draft.trim());
   let sendLabel = "Send message";
@@ -1206,7 +1215,7 @@ export default function Webchat() {
                   <textarea
                     id="chat-message"
                     ref={composer}
-                    rows={2}
+                    rows={1}
                     maxLength={2000}
                     value={draft}
                     placeholder="Write a message…"
@@ -1253,7 +1262,7 @@ export default function Webchat() {
                   <p id="chat-message-keys" className={styles.keysHint}>
                     Enter sends. Shift+Enter starts a new line.
                   </p>
-                  {pending && !busy && (
+                  {pending !== null && !busy && (
                     <button
                       type="button"
                       className={styles.secondary}

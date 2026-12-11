@@ -193,6 +193,9 @@ try {
     await page.$eval("#chat-message", (box) => box.value),
     "Thanks for being here. 💚",
   );
+  const boxHeight = () =>
+    page.$eval("#chat-message", (box) => box.getBoundingClientRect().height);
+  const oneLine = await boxHeight();
   // Shift+Enter starts a new line, and Enter sends.
   await page.keyboard.down("Shift");
   await page.keyboard.press("Enter");
@@ -202,11 +205,23 @@ try {
     await page.$eval("#chat-message", (box) => box.value),
     "Thanks for being here. 💚\nSecond line.",
   );
+  // The message box grows with the message, and shrinks again once it's sent.
+  assert.ok(
+    (await boxHeight()) > oneLine + 10,
+    "The message box should grow with a second line",
+  );
   await page.keyboard.press("Enter");
   await page.waitForFunction(() =>
     document
       .querySelector('[role="log"]')
       .textContent.includes("Thanks for being here."),
+  );
+  await page.waitForFunction(
+    (height) =>
+      document.querySelector("#chat-message").getBoundingClientRect().height <=
+      height + 1,
+    {},
+    oneLine,
   );
   for (const width of [1440, 390, 320]) {
     await page.setViewport({ width, height: 900 });

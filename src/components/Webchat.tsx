@@ -3,10 +3,14 @@ import {
   SubmitEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import Image from "next/image";
 import Link from "next/link";
+import logo from "../../public/assets/img/logo.png";
+import logoLight from "../../public/assets/img/logo-light.png";
 import styles from "./webchat.module.css";
 import ThemeSwitch from "./ThemeSwitch";
 import WidgetBotChat from "./WidgetBotChat";
@@ -284,7 +288,7 @@ function EndedNotice({
   let label = expired ? "Start a new conversation" : "I need help again";
   if (busy) label = "Starting…";
   return (
-    <div>
+    <div className={styles.callout}>
       <p>
         {expired
           ? "This conversation is no longer available. You can start a new request using your saved name."
@@ -383,23 +387,68 @@ function SessionDataPanel({ data }: Readonly<{ data: SessionData | null }>) {
   );
 }
 
+// The status pill's colour: connected, still connecting, or no chat to be had right now.
+function connectionTone(status: string | undefined, connected: boolean) {
+  if (["PAUSED", "BLOCKED", "EXPIRED", "DELETED"].includes(status ?? ""))
+    return "off";
+  return connected ? "on" : "waiting";
+}
+
+// The logo, the connection status, the resources panel and the theme switch, then the page title.
+function ChatHeader({
+  title,
+  intro,
+  connection,
+}: Readonly<{
+  title: string;
+  intro: string;
+  connection?: { text: string; tone: string };
+}>) {
+  return (
+    <header className={styles.heading}>
+      <div className={styles.topBar}>
+        <Link className={styles.brand} href="/" aria-label="TripSit home">
+          {/* The light theme's copy has a dark fill, as in the site header. */}
+          <Image
+            src={logo}
+            alt=""
+            className={styles.logoDark}
+            sizes="90px"
+            loading="eager"
+          />
+          <Image
+            src={logoLight}
+            alt=""
+            className={styles.logoLight}
+            sizes="90px"
+          />
+        </Link>
+        <div className={styles.headerControls}>
+          {connection ? (
+            <output className={styles.connection} data-tone={connection.tone}>
+              <span>{connection.text}</span>
+            </output>
+          ) : null}
+          <WebchatResources />
+          <ThemeSwitch className={styles.themeSwitch} />
+        </div>
+      </div>
+      <div className={styles.titles}>
+        <h1>{title}</h1>
+        <p>{intro}</p>
+      </div>
+    </header>
+  );
+}
+
 // The backup chat, which replaces this one for the rest of the visit, with why the visitor is there.
 function BackupView({ reason }: Readonly<{ reason: string }>) {
   return (
     <section className={styles.shell} aria-label="TripSit support chat">
-      <header className={styles.heading}>
-        <div>
-          <Link className={styles.brand} href="/" aria-label="TripSit home">
-            TripSit
-          </Link>
-          <h1>A place to talk it through.</h1>
-          <p>Talk to our volunteer support team.</p>
-        </div>
-        <div className={styles.headerControls}>
-          <WebchatResources />
-          <ThemeSwitch className={styles.themeSwitch} />
-        </div>
-      </header>
+      <ChatHeader
+        title="A place to talk it through."
+        intro="Talk to our volunteer support team."
+      />
       <aside className={styles.notice} aria-label="Before we talk">
         <p>
           We’re volunteers, not medical professionals. If this is a medical
@@ -832,6 +881,14 @@ export default function Webchat() {
     }
   }
   const writable = canWrite(chat);
+  // The message box grows with the message, up to its CSS max-height, and then scrolls.
+  useLayoutEffect(() => {
+    const box = composer.current;
+    if (!box) return;
+    box.style.height = "auto";
+    const height = box.scrollHeight + box.offsetHeight - box.clientHeight;
+    if (box.scrollHeight > 0) box.style.height = `${String(height)}px`;
+  }, [draft, writable]);
   const connectionText = connectionLabel(chat?.status, connected);
   const canSend = !busy && connected && Boolean(pending || draft.trim());
   let sendLabel = "Send message";
@@ -852,24 +909,18 @@ export default function Webchat() {
       className={`${styles.shell} ${inConversation(chat) ? styles.inConversation : ""}`}
       aria-label="TripSit support chat"
     >
-      <header className={styles.heading}>
-        <div>
-          <Link className={styles.brand} href="/" aria-label="TripSit home">
-            TripSit
-          </Link>
-          <h1>
-            {inConversation(chat)
-              ? "Your conversation"
-              : "A place to talk it through."}
-          </h1>
-          <p>One conversation with our volunteer support team.</p>
-        </div>
-        <div className={styles.headerControls}>
-          <output className={styles.connection}>{connectionText}</output>
-          <WebchatResources />
-          <ThemeSwitch className={styles.themeSwitch} />
-        </div>
-      </header>
+      <ChatHeader
+        title={
+          inConversation(chat)
+            ? "Your conversation"
+            : "A place to talk it through."
+        }
+        intro="One conversation with our volunteer support team."
+        connection={{
+          text: connectionText,
+          tone: connectionTone(chat?.status, connected),
+        }}
+      />
       <aside className={styles.notice} aria-label="Before we talk">
         <p>
           We’re volunteers, not medical professionals. If this is a medical
@@ -921,80 +972,94 @@ export default function Webchat() {
       {(!chat || ["NEW", "PAUSED", "BLOCKED"].includes(chat.status)) && (
         <aside className={styles.resources} aria-label="Other support options">
           <h2>Other support options</h2>
-          <p>
-            Not in an emergency, but still want to talk to a mental health
-            advisor? Warm lines provide non-crisis mental health support and
-            guidance from trained volunteers.{" "}
-            <a
-              href="https://warmline.org/warmdir.html#directory"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Find a warm line
-            </a>
-          </p>
-          <p>
-            The wonderful people at the Fireside project can also help you
-            through a rough trip.{" "}
-            <a
-              href="https://firesideproject.org/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Visit the Fireside Project
-            </a>
-          </p>
+          <div className={styles.optionCards}>
+            <p>
+              Not in an emergency, but still want to talk to a mental health
+              advisor? Warm lines provide non-crisis mental health support and
+              guidance from trained volunteers.{" "}
+              <a
+                href="https://warmline.org/warmdir.html#directory"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Find a warm line
+              </a>
+            </p>
+            <p>
+              The wonderful people at the Fireside project can also help you
+              through a rough trip.{" "}
+              <a
+                href="https://firesideproject.org/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Visit the Fireside Project
+              </a>
+            </p>
+          </div>
         </aside>
       )}
       {chat?.status === "NEW" && (
         <form onSubmit={requestHelp} className={styles.intake}>
           <h2>Tell us what’s going on</h2>
-          <label htmlFor="chat-name">What should we call you?</label>
-          <input
-            id="chat-name"
-            name="displayName"
-            value={displayName}
-            onChange={(event) => setDisplayName(event.target.value)}
-            aria-describedby="chat-name-help"
-            autoComplete="nickname"
-            maxLength={32}
-            required
-            disabled={busy}
-          />
-          <p id="chat-name-help" className={styles.hint}>
-            This browser remembers your name for next time. You can change it.
-          </p>
-          <label htmlFor="chat-triage">
-            What substance? How much taken? How long ago?
-          </label>
-          <input
-            id="chat-triage"
-            name="triage"
-            defaultValue={retryIntake?.triage}
-            maxLength={120}
-            aria-describedby="triage-help"
-            disabled={busy}
-          />
-          <p id="triage-help" className={styles.hint}>
-            Leave this blank if your situation isn’t about a substance.
-          </p>
-          <label htmlFor="chat-intro">
-            What’s going on? Give us the details!
-          </label>
-          <textarea
-            id="chat-intro"
-            name="intro"
-            defaultValue={retryIntake?.intro}
-            rows={4}
-            maxLength={1100}
-            required
-            disabled={busy}
-          />
-          <p className={styles.hint}>
-            Your name, answers and messages are shared with TripSit volunteers
-            in a private Discord thread.{" "}
-            <Link href="/tripbot/privacy#Guest_webchat">Privacy policy</Link>.
-          </p>
+          <div className={styles.fields}>
+            <div className={styles.field}>
+              <label htmlFor="chat-name">What should we call you?</label>
+              <input
+                id="chat-name"
+                name="displayName"
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                aria-describedby="chat-name-help"
+                autoComplete="nickname"
+                maxLength={32}
+                required
+                disabled={busy}
+              />
+              <p id="chat-name-help" className={styles.hint}>
+                This browser remembers your name for next time. You can change
+                it.
+              </p>
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="chat-triage">
+                What substance? How much taken? How long ago?
+              </label>
+              <input
+                id="chat-triage"
+                name="triage"
+                defaultValue={retryIntake?.triage}
+                maxLength={120}
+                aria-describedby="triage-help"
+                disabled={busy}
+              />
+              <p id="triage-help" className={styles.hint}>
+                Leave this blank if your situation isn’t about a substance.
+              </p>
+            </div>
+            <div className={`${styles.field} ${styles.wide}`}>
+              <label htmlFor="chat-intro">
+                What’s going on? Give us the details!
+              </label>
+              <textarea
+                id="chat-intro"
+                name="intro"
+                defaultValue={retryIntake?.intro}
+                rows={4}
+                maxLength={1100}
+                required
+                disabled={busy}
+              />
+              <p className={styles.hint}>
+                Your name, answers and messages are shared with TripSit
+                volunteers in a private Discord thread.{" "}
+                <Link href="/tripbot/privacy#Guest_webchat">
+                  Privacy policy
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
           <div>
             <label className={styles.contextOption}>
               <input
@@ -1036,168 +1101,185 @@ export default function Webchat() {
               </dl>
             </details>
           )}
-          <div className={styles.toolbar}>
-            <h2>{statusText[chat.status] ?? "Your conversation"}</h2>
-            {writable && (
-              <button
-                className={styles.secondary}
-                type="button"
-                disabled={busy}
-                onClick={() => void endConversation()}
-              >
-                I’m good now!
-              </button>
-            )}
-          </div>
-          {chat.status === "FAILED" && (
-            <div>
-              <p>
-                We couldn’t finish opening your chat. You can try again, or talk
-                to a volunteer in our backup chat.
-              </p>
-              <div className={styles.actions}>
+          <div className={styles.chatCard}>
+            <div className={styles.toolbar}>
+              <h2>{statusText[chat.status] ?? "Your conversation"}</h2>
+              {writable && (
                 <button
+                  className={styles.secondary}
                   type="button"
                   disabled={busy}
-                  onClick={() => void restartConversation(true)}
+                  onClick={() => void endConversation()}
                 >
-                  {busy ? "Starting…" : "Try again"}
+                  I’m good now!
                 </button>
-                {backupButton}
-              </div>
+              )}
             </div>
-          )}
-          {!writable &&
-            ["EXPIRED", "ARCHIVED", "CLOSED", "RESOLVED"].includes(
-              chat.status,
-            ) && (
-              <EndedNotice
-                status={chat.status}
-                busy={busy}
-                onRestart={() => void restartConversation()}
-              />
-            )}
-          {chat.status === "DELETED" && (
-            <div>
-              <p>
-                Your conversation was deleted. If you’d like to talk again, you
-                can start a new one.
-              </p>
-              <button type="button" onClick={startAfterDeletion}>
-                Start a new conversation
-              </button>
-            </div>
-          )}
-          <div
-            ref={log}
-            className={styles.messages}
-            role="log"
-            aria-label="Conversation"
-            aria-live="polite"
-            aria-relevant="additions text"
-            onScroll={() => {
-              const element = log.current;
-              if (element)
-                nearBottom.current =
-                  element.scrollHeight -
-                    element.scrollTop -
-                    element.clientHeight <
-                  80;
-            }}
-          >
-            {chat.messages.length >= 100 && (
-              <p className={styles.hint}>Showing the latest 100 messages.</p>
-            )}
-            {writable && chat.messages.length === 0 && (
-              <div className={styles.waiting}>
-                <p>You’re in the right place.</p>
-                <p className={styles.hint}>
-                  Your request is with the team. A volunteer will reply here as
-                  soon as they’re available. You can add anything else below.
+            {chat.status === "FAILED" && (
+              <div className={styles.callout}>
+                <p>
+                  We couldn’t finish opening your chat. You can try again, or
+                  talk to a volunteer in our backup chat.
                 </p>
-              </div>
-            )}
-            {chat.messages.map((message) => (
-              <article
-                key={message.id}
-                className={message.guest ? styles.guest : styles.message}
-              >
-                <div className={styles.byline}>
-                  <strong>
-                    {message.guest
-                      ? `${chat.displayName} (you)`
-                      : message.author}
-                  </strong>
-                  <time dateTime={message.at}>{sentAt(message.at)}</time>
-                </div>
-                <MessageBody message={message} />
-              </article>
-            ))}
-          </div>
-          {writable && (
-            <form className={styles.composer} onSubmit={send}>
-              <label htmlFor="chat-message">Your message</label>
-              <textarea
-                id="chat-message"
-                ref={composer}
-                rows={2}
-                maxLength={2000}
-                value={draft}
-                readOnly={Boolean(pending)}
-                enterKeyHint="send"
-                aria-describedby="chat-message-keys"
-                onChange={(event) => setDraft(event.target.value)}
-                onKeyDown={(event) => {
-                  // Enter sends, as in most chats, and Shift+Enter starts a new line. An input
-                  // method that is still composing (Japanese, Chinese, …) keeps its Enter.
-                  if (
-                    event.key !== "Enter" ||
-                    event.shiftKey ||
-                    event.nativeEvent.isComposing
-                  )
-                    return;
-                  event.preventDefault();
-                  if (canSend) event.currentTarget.form?.requestSubmit();
-                }}
-                onPaste={(event) =>
-                  refuseFiles(event, event.clipboardData, setError)
-                }
-                onDrop={(event) =>
-                  refuseFiles(event, event.dataTransfer, setError)
-                }
-                disabled={busy}
-              />
-              <p id="chat-message-keys" className={styles.keysHint}>
-                Enter sends. Shift+Enter starts a new line.
-              </p>
-              <div className={styles.sendRow}>
-                <span className={styles.hint}>{draft.length}/2,000</span>
-                <WebchatEmojiPicker
-                  textarea={composer}
-                  value={draft}
-                  maxLength={2000}
-                  onChange={setDraft}
-                  disabled={busy || Boolean(pending)}
-                />
-                {pending && !busy && (
+                <div className={styles.actions}>
                   <button
                     type="button"
-                    className={styles.secondary}
-                    onClick={() => {
-                      setPending(null);
-                      setDraft("");
-                      setError("");
-                    }}
+                    disabled={busy}
+                    onClick={() => void restartConversation(true)}
                   >
-                    Continue without resending
+                    {busy ? "Starting…" : "Try again"}
                   </button>
-                )}
-                <button type="submit" disabled={!canSend}>
-                  {sendLabel}
+                  {backupButton}
+                </div>
+              </div>
+            )}
+            {!writable &&
+              ["EXPIRED", "ARCHIVED", "CLOSED", "RESOLVED"].includes(
+                chat.status,
+              ) && (
+                <EndedNotice
+                  status={chat.status}
+                  busy={busy}
+                  onRestart={() => void restartConversation()}
+                />
+              )}
+            {chat.status === "DELETED" && (
+              <div className={styles.callout}>
+                <p>
+                  Your conversation was deleted. If you’d like to talk again,
+                  you can start a new one.
+                </p>
+                <button type="button" onClick={startAfterDeletion}>
+                  Start a new conversation
                 </button>
               </div>
-            </form>
-          )}
+            )}
+            <div
+              ref={log}
+              className={styles.messages}
+              role="log"
+              aria-label="Conversation"
+              aria-live="polite"
+              aria-relevant="additions text"
+              onScroll={() => {
+                const element = log.current;
+                if (element)
+                  nearBottom.current =
+                    element.scrollHeight -
+                      element.scrollTop -
+                      element.clientHeight <
+                    80;
+              }}
+            >
+              {chat.messages.length >= 100 && (
+                <p className={styles.hint}>Showing the latest 100 messages.</p>
+              )}
+              {writable && chat.messages.length === 0 && (
+                <div className={styles.waiting}>
+                  <span className={styles.dots} aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                  <p>You’re in the right place.</p>
+                  <p className={styles.hint}>
+                    Your request is with the team. A volunteer will reply here
+                    as soon as they’re available. You can add anything else
+                    below.
+                  </p>
+                </div>
+              )}
+              {chat.messages.map((message) => (
+                <article
+                  key={message.id}
+                  className={message.guest ? styles.guest : styles.message}
+                >
+                  <div className={styles.byline}>
+                    <strong>
+                      {message.guest
+                        ? `${chat.displayName} (you)`
+                        : message.author}
+                    </strong>
+                    <time dateTime={message.at}>{sentAt(message.at)}</time>
+                  </div>
+                  <MessageBody message={message} />
+                </article>
+              ))}
+            </div>
+            {writable && (
+              <form className={styles.composer} onSubmit={send}>
+                <label htmlFor="chat-message" className={styles.visuallyHidden}>
+                  Your message
+                </label>
+                <div className={styles.composeRow}>
+                  <textarea
+                    id="chat-message"
+                    ref={composer}
+                    rows={1}
+                    maxLength={2000}
+                    value={draft}
+                    placeholder="Write a message…"
+                    readOnly={Boolean(pending)}
+                    enterKeyHint="send"
+                    aria-describedby="chat-message-keys"
+                    onChange={(event) => setDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      // Enter sends, as in most chats, and Shift+Enter starts a new line. An input
+                      // method that is still composing (Japanese, Chinese, …) keeps its Enter.
+                      if (
+                        event.key !== "Enter" ||
+                        event.shiftKey ||
+                        event.nativeEvent.isComposing
+                      )
+                        return;
+                      event.preventDefault();
+                      if (canSend) event.currentTarget.form?.requestSubmit();
+                    }}
+                    onPaste={(event) =>
+                      refuseFiles(event, event.clipboardData, setError)
+                    }
+                    onDrop={(event) =>
+                      refuseFiles(event, event.dataTransfer, setError)
+                    }
+                    disabled={busy}
+                  />
+                  <WebchatEmojiPicker
+                    textarea={composer}
+                    value={draft}
+                    maxLength={2000}
+                    onChange={setDraft}
+                    disabled={busy || Boolean(pending)}
+                  />
+                  <button
+                    type="submit"
+                    className={styles.send}
+                    disabled={!canSend}
+                  >
+                    {sendLabel}
+                  </button>
+                </div>
+                <div className={styles.composeMeta}>
+                  <p id="chat-message-keys" className={styles.keysHint}>
+                    Enter sends. Shift+Enter starts a new line.
+                  </p>
+                  {pending !== null && !busy && (
+                    <button
+                      type="button"
+                      className={styles.secondary}
+                      onClick={() => {
+                        setPending(null);
+                        setDraft("");
+                        setError("");
+                      }}
+                    >
+                      Continue without resending
+                    </button>
+                  )}
+                  <span className={styles.count}>{draft.length}/2,000</span>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
       <footer className={styles.privacy}>

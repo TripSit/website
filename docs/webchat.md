@@ -62,6 +62,17 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
   (the hint under the box says so, except on touch screens, where the
   keyboard shows a Send key). Enter still works for an input method that is
   composing text, and does nothing while there is nothing to send.
+- The page follows the rest of the site: the logo, the display font, pill
+  buttons and cards, in the light or dark theme, with a soft glow behind the
+  header as on the home page. The connection status is a pill with a dot:
+  green when connected, amber while connecting, red when webchat is paused,
+  access is blocked or the session ended. On phones only the dot shows;
+  screen readers still hear the words. The request form puts the name and
+  substance questions side by side on wider screens. The conversation is one
+  card: its status and “I’m good now!” at the top, volunteers' messages on the
+  left and the visitor's on the right as chat bubbles, and the message box
+  along the bottom, which grows with the message up to about a third of the
+  screen and then scrolls.
 - An emoji button beside the message box opens a searchable picker of about a
   hundred emoji, inserted at the cursor. It's built in: no library and nothing
   loaded from elsewhere.

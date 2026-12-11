@@ -318,7 +318,7 @@ test("doesn't create a second session after starting over", async () => {
   render(<WebchatPage />);
   fetchMock.mockResolvedValue(response(state()));
   fireEvent.click(
-    await screen.findByRole("button", { name: "Start a new conversation" }),
+    await screen.findByRole("button", { name: "I need help again" }),
   );
   fetchMock.mockResolvedValue(response(state("OPEN")));
   await submitIntake();
@@ -972,7 +972,7 @@ test("does not let an older in-flight poll replace a newer streamed reply", asyn
 });
 
 test.each(["ARCHIVED", "CLOSED", "RESOLVED"])(
-  "restarts %s conversations with a saved name and empty intake fields",
+  "starts a fresh request after a %s conversation TripBot can't pick back up",
   async (status) => {
     fetchMock.mockResolvedValue(
       response({
@@ -981,12 +981,10 @@ test.each(["ARCHIVED", "CLOSED", "RESOLVED"])(
       }),
     );
     render(<WebchatPage />);
-    await screen.findByRole("button", { name: "Start a new conversation" });
+    await screen.findByRole("button", { name: "I need help again" });
     expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
     fetchMock.mockResolvedValue(response(state()));
-    fireEvent.click(
-      screen.getByRole("button", { name: "Start a new conversation" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "I need help again" }));
     expect(
       await screen.findByLabelText("What should we call you?"),
     ).toHaveValue("Ally");
@@ -1173,4 +1171,279 @@ test("counts replies in the tab title while it is hidden, and checks at once on 
       get: () => false,
     });
   }
+});
+
+test("picks an ended conversation back up when the visitor needs help again", async () => {
+  const earlier = {
+    id: "1",
+    author: "Volunteer",
+    text: "Glad you're feeling better",
+    at: "2026-12-09T12:00:00Z",
+    guest: false,
+  };
+  fetchMock.mockResolvedValue(response(state("CLOSED", [earlier])));
+  render(<WebchatPage />);
+  expect(await screen.findByText(/we’ll pick it back up here/)).toBeVisible();
+  fetchMock.mockResolvedValue(
+    response({
+      ...state("OPEN", [
+        earlier,
+        {
+          id: "2",
+          author: "TripBot",
+          text: "Hey Ally (web guest), thanks for asking for help again.",
+          at: "2026-12-09T13:00:00Z",
+          guest: false,
+        },
+      ]),
+      writable: true,
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "I need help again" }));
+  expect(await screen.findByLabelText("Your message")).toBeVisible();
+  // The same conversation, with what was said before: no new request form.
+  expect(screen.getByText("Glad you're feeling better")).toBeVisible();
+  expect(screen.getByText(/thanks for asking for help again/)).toBeVisible();
+  expect(screen.queryByLabelText("What should we call you?")).toBeNull();
+  const writes = fetchMock.mock.calls
+    .filter((call) => call[1].method === "POST")
+    .map((call) => [call[0], call[1].body]);
+  expect(writes).toEqual([
+    ["/api/v2/webchat/session", JSON.stringify({ restart: true })],
+  ]);
+});
+test("still offers a new conversation once a session has expired", async () => {
+  fetchMock.mockResolvedValue(response({ error: "Expired" }, 401));
+  render(<WebchatPage />);
+  expect(
+    await screen.findByRole("button", { name: "Start a new conversation" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "I need help again" }),
+  ).toBeNull();
+});
+
+describe("pictures volunteers share", () => {
+  const withPictures = (messages: object[]) =>
+    fetchMock.mockResolvedValue(response(state("OPEN", messages)));
+  test("shows them in the conversation, loaded through TripSit", async () => {
+    withPictures([
+      {
+        id: "123456789012345678",
+        author: "Volunteer",
+        text: "",
+        at: "2026-12-09T12:00:00Z",
+        guest: false,
+        media: [
+          { kind: "image", name: "calm.png", width: 40, height: 30 },
+          { kind: "video", name: "GIF", width: null, height: null },
+        ],
+      },
+    ]);
+    render(<WebchatPage />);
+    const picture = await screen.findByRole("img", {
+      name: "Picture shared by a volunteer: calm.png",
+    });
+    // From this site's own TripBot API, never from Discord.
+    const source = new URL(picture.getAttribute("src") ?? "", location.href);
+    expect(source.origin).toBe(location.origin);
+    expect(source.pathname).toBe("/api/v2/webchat/media/123456789012345678/0");
+    const gif = screen.getByLabelText("GIF shared by a volunteer");
+    expect(gif).toHaveAttribute(
+      "src",
+      "/api/v2/webchat/media/123456789012345678/1",
+    );
+    expect(gif).toHaveProperty("muted", true);
+    // No empty paragraph for a message that is only pictures.
+    expect(screen.getByRole("log").querySelectorAll("article p")).toHaveLength(
+      0,
+    );
+  });
+  test("says so when a picture can't be shown", async () => {
+    withPictures([
+      {
+        id: "123456789012345678",
+        author: "Volunteer",
+        text: "Here's a calming picture",
+        at: "2026-12-09T12:00:00Z",
+        guest: false,
+        media: [{ kind: "image", name: "calm.png", width: 40, height: 30 }],
+      },
+    ]);
+    render(<WebchatPage />);
+    fireEvent.error(await screen.findByRole("img", { name: /calm.png/ }));
+    expect(
+      await screen.findByText("This picture couldn’t be shown."),
+    ).toBeVisible();
+    expect(screen.getByText("Here's a calming picture")).toBeVisible();
+  });
+  test("never shows pictures on the visitor's own messages", async () => {
+    withPictures([
+      {
+        id: "123456789012345678",
+        author: "Ally (web)",
+        text: "hello",
+        at: "2026-12-09T12:00:00Z",
+        guest: true,
+        media: [{ kind: "image", name: "x.png", width: 1, height: 1 }],
+      },
+    ]);
+    render(<WebchatPage />);
+    await screen.findByText("hello");
+    expect(screen.getByRole("log").querySelector("img")).toBeNull();
+  });
+});
+
+describe("only text can be sent", () => {
+  test.each([
+    ["pasted", "paste", "clipboardData"],
+    ["dropped", "drop", "dataTransfer"],
+  ])("refuses a %s picture or file, saying why", async (_how, kind, field) => {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    render(<WebchatPage />);
+    const composer = await screen.findByLabelText("Your message");
+    const fire = kind === "paste" ? fireEvent.paste : fireEvent.drop;
+    expect(fire(composer, { [field]: { types: ["Files"] } })).toBe(false);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Only text can be sent here, so pictures and files can’t be added.",
+    );
+  });
+  test("still pastes text that comes with a picture", async () => {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    render(<WebchatPage />);
+    const composer = await screen.findByLabelText("Your message");
+    expect(
+      fireEvent.paste(composer, {
+        clipboardData: { types: ["text/plain", "Files"] },
+      }),
+    ).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("emoji", () => {
+  async function openPicker() {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    render(<WebchatPage />);
+    const composer = await screen.findByLabelText("Your message");
+    fireEvent.change(composer, { target: { value: "Thank you " } });
+    fireEvent.click(screen.getByRole("button", { name: "Add an emoji" }));
+    return { composer, picker: screen.getByRole("dialog", { name: "Emoji" }) };
+  }
+  test("adds one to the message and goes back to typing", async () => {
+    const { composer, picker } = await openPicker();
+    expect(
+      screen.getByRole("searchbox", { name: "Search emoji" }),
+    ).toHaveFocus();
+    fireEvent.click(within(picker).getByRole("button", { name: "red heart" }));
+    expect(composer).toHaveValue("Thank you ❤️");
+    expect(screen.queryByRole("dialog", { name: "Emoji" })).toBeNull();
+  });
+  test("finds them by name", async () => {
+    const { picker } = await openPicker();
+    fireEvent.change(within(picker).getByRole("searchbox"), {
+      target: { value: "tea" },
+    });
+    expect(within(picker).getByRole("button", { name: "tea" })).toBeVisible();
+    expect(within(picker).queryByRole("button", { name: "coffee" })).toBeNull();
+    fireEvent.change(within(picker).getByRole("searchbox"), {
+      target: { value: "zzz" },
+    });
+    expect(within(picker).getByText("No emoji match “zzz”.")).toBeVisible();
+  });
+  test("closes with Escape, back on its button", async () => {
+    await openPicker();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Emoji" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add an emoji" })).toHaveFocus();
+  });
+  test("adds nothing past the message limit", async () => {
+    const { composer, picker } = await openPicker();
+    fireEvent.change(composer, { target: { value: "a".repeat(1999) } });
+    fireEvent.click(within(picker).getByRole("button", { name: "red heart" }));
+    expect(composer).toHaveValue("a".repeat(1999));
+  });
+});
+
+describe("resources", () => {
+  async function openResources(status = "NEW") {
+    fetchMock.mockResolvedValue(response(state(status)));
+    render(<WebchatPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Resources" }));
+    return screen.getByRole("region", { name: "Things that might help" });
+  }
+  test("offers music, trip toys and harm reduction in new tabs, keeping the chat", async () => {
+    const panel = await openResources("OPEN");
+    expect(screen.getByLabelText("Your message")).toBeVisible();
+    for (const title of [
+      "Breathe",
+      "Ground yourself",
+      "Music",
+      "Trip toys",
+      "Harm reduction",
+      "Other places to talk",
+    ])
+      expect(
+        within(panel).getByText(title, { selector: "summary" }),
+      ).toBeVisible();
+    const links = within(panel).getAllByRole("link");
+    expect(links.length).toBeGreaterThan(20);
+    for (const link of links) expect(link).toHaveAttribute("target", "_blank");
+    expect(
+      within(panel).getByRole("link", { name: /Peaceful Piano/ }),
+    ).toHaveAttribute("rel", "noopener noreferrer");
+    expect(
+      within(panel).getByRole("link", { name: /TripSit factsheets/ }),
+    ).toHaveAttribute("href", "/factsheets");
+    for (const link of links)
+      expect(link.getAttribute("href")).toMatch(/^(https:\/\/|\/)/);
+  });
+  test("closes with Escape or its button, back on Resources", async () => {
+    await openResources();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(
+      screen.queryByRole("region", { name: "Things that might help" }),
+    ).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Resources" });
+    expect(toggle).toHaveFocus();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(
+      screen.queryByRole("region", { name: "Things that might help" }),
+    ).toBeNull();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+  test("breathes along, four seconds at a time", async () => {
+    const panel = await openResources();
+    jest.useFakeTimers();
+    try {
+      fireEvent.click(
+        within(panel).getByRole("button", { name: "Start breathing together" }),
+      );
+      expect(within(panel).getByRole("status")).toHaveTextContent("Breathe in");
+      act(() => {
+        jest.advanceTimersByTime(4000);
+      });
+      expect(within(panel).getByRole("status")).toHaveTextContent("Hold");
+      act(() => {
+        jest.advanceTimersByTime(4000);
+      });
+      expect(within(panel).getByRole("status")).toHaveTextContent(
+        "Breathe out",
+      );
+      fireEvent.click(within(panel).getByRole("button", { name: "Stop" }));
+      expect(within(panel).queryByRole("status")).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+  test("are there in the backup chat too", async () => {
+    fetchMock.mockResolvedValue(response(state("UNAVAILABLE")));
+    render(<WebchatPage />);
+    expect(await backupEmbed()).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Resources" }));
+    expect(
+      screen.getByRole("region", { name: "Things that might help" }),
+    ).toBeVisible();
+  });
 });

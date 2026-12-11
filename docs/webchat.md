@@ -43,17 +43,39 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
 - Refresh resumes the conversation using an HttpOnly cookie. Names do not recover
   or authorize sessions. Clearing cookies loses access.
 - The page polls every five seconds with backoff, displaying the latest 100
-  messages as escaped plain text. Attachments have a text placeholder. Web
-  addresses in volunteers' messages become links that open in a new tab without
-  a referrer; nothing else is rendered as markup. Messages from earlier days
+  messages as escaped plain text. Images and GIFs that volunteers post show in
+  the conversation (a GIF loops silently, or waits for play with reduced
+  motion); other attachments have a text placeholder. They load from TripBot's
+  `/media` route, which fetches them from Discord, so the browser never
+  connects to Discord; one that can't load says so. Web addresses in
+  volunteers' messages become links that open in a new tab without a referrer;
+  nothing else is rendered as markup. Messages from earlier days
   show their date. Replies that arrive while the tab is hidden are counted in
   its title, and returning to the tab checks for news at once.
+- Visitors send text only. Pasting or dropping a picture or file into the
+  message box is refused with an explanation (text pasted alongside a picture
+  still pastes), and pictures are never shown on a visitor's own messages.
+  TripBot enforces this too: it only ever posts a guest's text.
+- An emoji button beside the message box opens a searchable picker of about a
+  hundred emoji, inserted at the cursor. It's built in: no library and nothing
+  loaded from elsewhere.
+- A “Resources” button in the header opens a panel beside the chat (also in the
+  backup chat) with a breathing exercise to follow, the 5-4-3-2-1 grounding
+  steps, calm music playlists, trip toys, harm reduction information and other
+  places to talk, drawn from TripBot's `/hr` and `/triptoys`. Every link opens
+  in a new tab, so the conversation stays open. Links were checked by hand in
+  December 2026 (`src/components/webchatResources.ts`).
 - Pending sends retain their request ID. Uncertain delivery is shown explicitly;
   checking delivery never blindly posts another copy, and TripBot finds a
   message that did arrive. When TripBot answers that nothing was posted
   (`NOT_SENT`, a closed chat, a rate limit or another 4xx), the message stays in
   the box to change or send again.
-- The visitor ends the conversation with “I’m good now!”. As for Discord
+- The visitor ends the conversation with “I’m good now!”. TripBot tells the
+  thread and the team that they no longer need help. Afterwards “I need help
+  again” picks the same conversation back up while TripBot still has its thread
+  (`POST /session` with `restart` answers with the reopened conversation), so
+  the team sees what was said before; otherwise it goes to a new request form.
+  An expired session offers “Start a new conversation” instead. As for Discord
   members, a volunteer marking it resolved leaves it open until then: the page
   follows TripBot's `writable` flag, and falls back to treating only open and
   owned conversations as writable when TripBot doesn't send it. Staff

@@ -35,6 +35,13 @@ try {
     )
       return request.abort();
     if (!url.pathname.startsWith("/api/v2/webchat")) return request.continue();
+    // A volunteer's picture, which TripBot passes on from Discord.
+    if (url.pathname.startsWith("/api/v2/webchat/media/"))
+      return request.respond({
+        status: 200,
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="160" height="120" fill="#46d8ec"/></svg>',
+      });
     if (outage)
       return request.respond({
         status: 503,
@@ -61,7 +68,30 @@ try {
           at: new Date().toISOString(),
           guest: false,
         },
+        {
+          id: "3",
+          author: "Volunteer",
+          text: "",
+          at: new Date().toISOString(),
+          guest: false,
+          media: [{ kind: "image", name: "calm.png", width: 160, height: 120 }],
+        },
       ];
+    }
+    // "I need help again" picks the ended conversation back up.
+    if (
+      url.pathname.endsWith("/session") &&
+      request.method() === "POST" &&
+      JSON.parse(request.postData() || "{}").restart
+    ) {
+      state.status = "OPEN";
+      state.messages.push({
+        id: "4",
+        author: "TripBot",
+        text: "Hey Browser test (web guest), thanks for asking for help again. We can continue talking here: what’s up?",
+        at: new Date().toISOString(),
+        guest: false,
+      });
     }
     if (url.pathname.endsWith("/messages")) {
       state.messages.push({
@@ -132,7 +162,37 @@ try {
     ),
     "1",
   );
-  await page.type("#chat-message", "Thanks for being here.");
+  // The volunteer's picture loads through TripSit.
+  await page.waitForFunction(() => {
+    const picture = document.querySelector('[role="log"] img');
+    return picture?.complete && picture.naturalWidth > 0;
+  });
+  assert.equal(
+    await page.$eval(
+      '[role="log"] img',
+      (picture) => new URL(picture.src).pathname,
+    ),
+    "/api/v2/webchat/media/3/0",
+  );
+  await page.type("#chat-message", "Thanks for being here. ");
+  // An emoji goes in where the cursor is.
+  await page.click('button[aria-label="Add an emoji"]');
+  await page.waitForSelector("#chat-emoji");
+  await page.setViewport({ width: 390, height: 900 });
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    ),
+    false,
+    "Emoji picker overflow at 390",
+  );
+  await page.screenshot({ path: `${directory}/emoji-390.png` });
+  await page.setViewport({ width: 1440, height: 900 });
+  await page.click('button[aria-label="green heart"]');
+  assert.equal(
+    await page.$eval("#chat-message", (box) => box.value),
+    "Thanks for being here. 💚",
+  );
   await page.click('button[type="submit"]');
   await page.waitForFunction(() =>
     document
@@ -153,6 +213,26 @@ try {
       fullPage: true,
     });
   }
+  // Resources open beside the chat, which stays open.
+  for (const width of [1440, 390, 320]) {
+    await page.setViewport({ width, height: 900 });
+    await page.click('button[aria-controls="chat-resources"]');
+    await page.waitForSelector("#chat-resources");
+    assert.ok(await page.$("#chat-message"));
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth,
+      ),
+      false,
+      `Resources overflow at ${width}`,
+    );
+    await page.screenshot({ path: `${directory}/resources-${width}.png` });
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(
+      () => !document.querySelector("#chat-resources"),
+    );
+  }
+  await page.setViewport({ width: 1440, height: 900 });
   // A volunteer's "resolved" leaves the chat open until the visitor ends it.
   state.status = "RESOLVED";
   state.writable = true;
@@ -165,6 +245,17 @@ try {
       .click(),
   );
   await page.waitForFunction(() => !document.querySelector("#chat-message"));
+  // Needing help again reopens the same conversation instead of a new request.
+  await page.evaluate(() =>
+    [...document.querySelectorAll("button")]
+      .find((button) => button.textContent === "I need help again")
+      .click(),
+  );
+  await page.waitForSelector("#chat-message");
+  assert.ok(
+    (await page.content()).includes("thanks for asking for help again"),
+  );
+  assert.equal(await page.$("#chat-name"), null);
   for (const status of ["PAUSED", "BLOCKED"]) {
     state.status = status;
     state.messages = [];
@@ -222,7 +313,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    `PASS: indexable page, intake, conversation, volunteer link, send, resolved-but-open, resolve, paused/blocked, and WidgetBot fallback; no horizontal overflow at 320–1440px. Screenshots: ${directory}`,
+    `PASS: indexable page, intake, conversation, volunteer link and picture, emoji, resources, send, resolved-but-open, resolve, help again, paused/blocked, and WidgetBot fallback; no horizontal overflow at 320–1440px. Screenshots: ${directory}`,
   );
 } finally {
   await browser.close();

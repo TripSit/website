@@ -10,6 +10,9 @@ import Link from "next/link";
 import styles from "./webchat.module.css";
 import ThemeSwitch from "./ThemeSwitch";
 import WidgetBotChat from "./WidgetBotChat";
+import WebchatEmojiPicker from "./WebchatEmojiPicker";
+import WebchatPicture, { ChatMedia } from "./WebchatPicture";
+import WebchatResources from "./WebchatResources";
 
 type ChatMessage = {
   id: string;
@@ -17,6 +20,8 @@ type ChatMessage = {
   text: string;
   at: string;
   guest: boolean;
+  // Pictures a volunteer shared. A guest's own messages never have any: guests send text only.
+  media?: ChatMedia[];
 };
 type ChatState = {
   status: string;
@@ -235,6 +240,63 @@ function withLinks(text: string): ReactNode[] {
   return parts;
 }
 
+// A message's words, with volunteers' links made clickable, and any pictures a volunteer shared.
+function MessageBody({ message }: Readonly<{ message: ChatMessage }>) {
+  const pictures = message.guest ? [] : (message.media ?? []);
+  return (
+    <>
+      {message.text && (
+        <p>{message.guest ? message.text : withLinks(message.text)}</p>
+      )}
+      {pictures.map((media, index) => (
+        <WebchatPicture
+          key={`${message.id}-${index}`}
+          src={`${base}/media/${message.id}/${index}`}
+          media={media}
+        />
+      ))}
+    </>
+  );
+}
+
+const onlyText =
+  "Only text can be sent here, so pictures and files can’t be added.";
+// Pasting or dropping a picture or file into the message box is refused, with a word why. Text still pastes.
+function refuseFiles(
+  event: { preventDefault: () => void },
+  data: DataTransfer | null,
+  report: (message: string) => void,
+) {
+  const types = Array.from(data?.types ?? []);
+  if (!types.includes("Files") || types.includes("text/plain")) return;
+  event.preventDefault();
+  report(onlyText);
+}
+
+// An ended conversation. Asking for help again picks the same conversation back up while TripBot still
+// has it, so the team can see what was said; only an expired session starts over.
+function EndedNotice({
+  status,
+  busy,
+  onRestart,
+}: Readonly<{ status: string; busy: boolean; onRestart: () => void }>) {
+  const expired = status === "EXPIRED";
+  let label = expired ? "Start a new conversation" : "I need help again";
+  if (busy) label = "Starting…";
+  return (
+    <div>
+      <p>
+        {expired
+          ? "This conversation is no longer available. You can start a new request using your saved name."
+          : "This conversation has ended. If you need help again, we’ll pick it back up here so the team can see what you talked about."}
+      </p>
+      <button type="button" disabled={busy} onClick={onRestart}>
+        {label}
+      </button>
+    </div>
+  );
+}
+
 // Replies that arrive while the tab is hidden are counted in its title until the visitor comes back.
 function useUnreadTitle() {
   const known = useRef<Set<string> | null>(null);
@@ -334,6 +396,7 @@ function BackupView({ reason }: Readonly<{ reason: string }>) {
           <p>Talk to our volunteer support team.</p>
         </div>
         <div className={styles.headerControls}>
+          <WebchatResources />
           <ThemeSwitch className={styles.themeSwitch} />
         </div>
       </header>
@@ -390,6 +453,7 @@ export default function Webchat() {
   const [retry, setRetry] = useState(0);
   const deleted = useRef(false);
   const log = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
   const noteMessages = useUnreadTitle();
   const acceptState = useCallback(
@@ -801,6 +865,7 @@ export default function Webchat() {
         </div>
         <div className={styles.headerControls}>
           <output className={styles.connection}>{connectionText}</output>
+          <WebchatResources />
           <ThemeSwitch className={styles.themeSwitch} />
         </div>
       </header>
@@ -1005,20 +1070,11 @@ export default function Webchat() {
             ["EXPIRED", "ARCHIVED", "CLOSED", "RESOLVED"].includes(
               chat.status,
             ) && (
-              <div>
-                <p>
-                  {chat.status === "EXPIRED"
-                    ? "This conversation is no longer available. You can start a new request using your saved name."
-                    : "This conversation is read-only. Start a new request with fresh substance details and a new question."}
-                </p>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void restartConversation()}
-                >
-                  {busy ? "Starting…" : "Start a new conversation"}
-                </button>
-              </div>
+              <EndedNotice
+                status={chat.status}
+                busy={busy}
+                onRestart={() => void restartConversation()}
+              />
             )}
           {chat.status === "DELETED" && (
             <div>
@@ -1073,7 +1129,7 @@ export default function Webchat() {
                   </strong>
                   <time dateTime={message.at}>{sentAt(message.at)}</time>
                 </div>
-                <p>{message.guest ? message.text : withLinks(message.text)}</p>
+                <MessageBody message={message} />
               </article>
             ))}
           </div>
@@ -1082,15 +1138,29 @@ export default function Webchat() {
               <label htmlFor="chat-message">Your message</label>
               <textarea
                 id="chat-message"
+                ref={composer}
                 rows={2}
                 maxLength={2000}
                 value={draft}
                 readOnly={Boolean(pending)}
                 onChange={(event) => setDraft(event.target.value)}
+                onPaste={(event) =>
+                  refuseFiles(event, event.clipboardData, setError)
+                }
+                onDrop={(event) =>
+                  refuseFiles(event, event.dataTransfer, setError)
+                }
                 disabled={busy}
               />
               <div className={styles.sendRow}>
                 <span className={styles.hint}>{draft.length}/2,000</span>
+                <WebchatEmojiPicker
+                  textarea={composer}
+                  value={draft}
+                  maxLength={2000}
+                  onChange={setDraft}
+                  disabled={busy || Boolean(pending)}
+                />
                 {pending && !busy && (
                   <button
                     type="button"

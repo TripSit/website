@@ -48,7 +48,7 @@ export function comboPairProps(first: string, second: string): ComboPairProps {
     note: tidyText(note),
     sources: shownSources(getComboSources(first, second)),
     indexable: pairIsIndexable(first, second),
-    suggestUrl: suggestChangeUrl({ first, second, rating: rating.label }),
+    suggestUrl: suggestChangeUrl({ first, second }),
     reviewsUrl: reviewSearchUrl(first, second),
   };
 }

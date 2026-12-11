@@ -101,9 +101,10 @@ function ComboPair({
         <p className={styles.pairText}>
           TripSit&apos;s drug team reviews ratings in the open on GitHub. You
           can <a href={reviewsUrl}>search past reviews of {pair}</a>, or, if you
-          think this rating is wrong, <a href={suggestUrl}>suggest a change</a>.
-          Please include a reliable source, such as a peer-reviewed study, a
-          .gov or .edu page, a book or a harm reduction organisation.
+          think this rating is wrong,{" "}
+          <Link href={suggestUrl}>suggest a change</Link>. Please include a
+          reliable source, such as a peer-reviewed study, a .gov or .edu page, a
+          book or a harm reduction organisation.
         </p>
 
         <div className={styles.disclaimer}>

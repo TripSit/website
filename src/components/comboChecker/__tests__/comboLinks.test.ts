@@ -70,29 +70,17 @@ describe("chartSubstance", () => {
 });
 
 describe("GitHub links", () => {
-  it("opens a Drug Interactions discussion in the drug database, filled in for the pair", () => {
-    const url = new URL(
-      suggestChangeUrl({
-        first: "MDMA",
-        second: "SSRIs",
-        rating: "Low Risk & Decrease",
-      }),
+  it("sends corrections to the feedback form, filled in for the pair (#196)", () => {
+    expect(suggestChangeUrl({ first: "MDMA", second: "SSRIs" })).toBe(
+      "/combo/feedback?first=mdma&second=ssris",
     );
-    expect(url.origin + url.pathname).toBe(
-      "https://github.com/TripSit/drugs/discussions/new",
+    expect(suggestChangeUrl({ first: "GHB/GBL", second: "Alcohol" })).toBe(
+      "/combo/feedback?first=ghb-gbl&second=alcohol",
     );
-    expect(url.searchParams.get("category")).toBe("drug-interactions");
-    expect(url.searchParams.get("title")).toBe("MDMA + SSRIs");
-    const body = url.searchParams.get("body") ?? "";
-    expect(body).toContain("**Combination:** MDMA + SSRIs\n");
-    expect(body).toContain("**Current rating:** Low Risk & Decrease\n");
-    expect(body).toContain("**Sources:**");
   });
 
-  it("leaves the title for the writer when no pair is given", () => {
-    const url = new URL(suggestChangeUrl());
-    expect(url.searchParams.get("title")).toBeNull();
-    expect(url.searchParams.get("body")).toContain("**Combination:** \n");
+  it("opens the empty form when no pair is given", () => {
+    expect(suggestChangeUrl()).toBe("/combo/feedback");
   });
 
   it("searches the drug database's issue titles for both substances", () => {

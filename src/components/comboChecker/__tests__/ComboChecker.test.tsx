@@ -14,16 +14,10 @@ test("links to chart attribution and a current way to report incorrect data", ()
     "href",
     "https://wiki.tripsit.me/wiki/Drug_combinations#Use_&_Attribution",
   );
-  // Combination data belongs to the drug database, so corrections go to its discussions.
-  const report = new URL(
-    screen
-      .getByRole("link", { name: "Suggest a correction" })
-      .getAttribute("href") ?? "",
-  );
-  expect(report.origin + report.pathname).toBe(
-    "https://github.com/TripSit/drugs/discussions/new",
-  );
-  expect(report.searchParams.get("category")).toBe("drug-interactions");
+  // Corrections go through the feedback form, which files them in the drug database (#196).
+  expect(
+    screen.getByRole("link", { name: "Suggest a correction" }),
+  ).toHaveAttribute("href", "/combo/feedback");
 });
 
 test("links each result to its combination page", async () => {

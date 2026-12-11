@@ -46,30 +46,17 @@ export function chartSubstance(key: string): string | undefined {
   );
 }
 
-// Suggestions go to the drug database's "Drug Interactions" discussions, which its README
-// points people new to GitHub to. The drug team accepts changes only with a reliable source.
+// Corrections go through the combo feedback form (#196), which files them as issues in the drug
+// database for the drug team and needs no GitHub account. From a pair's page, it's filled in.
 export function suggestChangeUrl(
-  pair?: Readonly<{ first: string; second: string; rating: string }>,
+  pair?: Readonly<{ first: string; second: string }>,
 ): string {
-  const name = pair ? `${pair.first} + ${pair.second}` : "";
-  const params = new URLSearchParams({ category: "drug-interactions" });
-  if (name) params.set("title", name);
-  params.set(
-    "body",
-    [
-      `**Combination:** ${name}`,
-      `**Current rating:** ${pair?.rating ?? ""}`,
-      "**Suggested rating:** ",
-      "",
-      "**What should change, and why:**",
-      "",
-      "",
-      "**Sources:**",
-      "<!-- Changes need a reliable source: a peer-reviewed study, a .gov or .edu page, a book or a harm reduction organisation. -->",
-      "",
-    ].join("\n"),
-  );
-  return `${DRUGS_REPO}/discussions/new?${params}`;
+  if (!pair) return "/combo/feedback";
+  const params = new URLSearchParams({
+    first: substanceSlug(pair.first),
+    second: substanceSlug(pair.second),
+  });
+  return `/combo/feedback?${params}`;
 }
 
 // The drug database's issues whose titles name both substances, which is how the drug team

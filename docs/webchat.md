@@ -32,6 +32,11 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
 
 ## Browser behavior
 
+- Opening the page creates nothing. The session and its HttpOnly cookie are
+  created when the visitor presses “Ask for support” (TripBot's
+  `POST /request`). This needs the matching TripBot change: an older TripBot
+  answers a visit without a cookie with 401, which the page shows as an
+  expired session (“Start a new conversation” still works).
 - Refresh resumes the conversation using an HttpOnly cookie. Names do not recover
   or authorize sessions. Clearing cookies loses access.
 - The page polls every five seconds with backoff, displaying the latest 100

@@ -46,13 +46,19 @@ test("shows the guest intake without Discord navigation", async () => {
     "/",
   );
 });
-test("bootstraps an HttpOnly session through the backend after a missing cookie", async () => {
-  fetchMock.mockResolvedValueOnce(response({}, 401));
+test("creates no session when the page opens, only when the visitor asks for support", async () => {
   render(<WebchatPage />);
   await screen.findByLabelText("What should we call you?");
-  expect(fetchMock.mock.calls[1][0]).toBe("/api/v2/webchat/session");
-  expect(fetchMock.mock.calls[1][1]).toEqual(
-    expect.objectContaining({ method: "POST", credentials: "same-origin" }),
+  expect(fetchMock.mock.calls.map((call) => call[1].method)).toEqual(["GET"]);
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  await submitIntake();
+  await screen.findByRole("log");
+  const writes = fetchMock.mock.calls.filter(
+    (call) => call[1].method === "POST",
+  );
+  expect(writes.map((call) => call[0])).toEqual(["/api/v2/webchat/request"]);
+  expect(writes[0][1]).toEqual(
+    expect.objectContaining({ credentials: "same-origin" }),
   );
 });
 test("submits the existing intake fields and switches to one conversation", async () => {
@@ -684,14 +690,12 @@ test("recovers an anonymous paused visitor when webchat resumes", async () => {
     render(<WebchatPage />);
     await act(async () => {});
     expect(screen.getByText("Paused")).toBeVisible();
-    fetchMock
-      .mockResolvedValueOnce(response({}, 401))
-      .mockResolvedValue(response(state()));
+    fetchMock.mockResolvedValue(response(state()));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(30000);
     });
     expect(screen.getByLabelText("What should we call you?")).toBeVisible();
-    expect(fetchMock.mock.calls.at(-1)[1].method).toBe("POST");
+    expect(fetchMock.mock.calls.at(-1)[1].method).toBe("GET");
   } finally {
     jest.useRealTimers();
   }

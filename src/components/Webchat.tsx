@@ -160,18 +160,10 @@ function isOutage(failure: unknown): boolean {
   );
 }
 
-async function loadChatState(
-  initial: boolean,
-  timeout?: number,
-): Promise<ChatState> {
-  try {
-    return await api<ChatState>("/session", "GET", undefined, timeout);
-  } catch (failure) {
-    if (!initial || !(failure instanceof ChatError) || failure.status !== 401)
-      throw failure;
-    return api<ChatState>("/session", "POST", {}, timeout);
-  }
-}
+// Opening the page creates nothing: without a session cookie TripBot answers NEW, and the session is
+// created when the visitor asks for support (POST /request).
+const loadChatState = (timeout?: number) =>
+  api<ChatState>("/session", "GET", undefined, timeout);
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 // Today's messages show the time; older ones also show the day.
@@ -381,7 +373,6 @@ export default function Webchat() {
   const [sessionData, setSessionData] = useState<SessionData | null>(null);
   const [retry, setRetry] = useState(0);
   const deleted = useRef(false);
-  const availability = useRef(false);
   const log = useRef<HTMLDivElement>(null);
   const nearBottom = useRef(true);
   const noteMessages = useUnreadTitle();
@@ -395,7 +386,6 @@ export default function Webchat() {
           backupShown.current = true;
           setBackup(backupReason.unavailable);
         }
-        availability.current = false;
         setChat(state);
         setRequestCount(contextEnabled.current ? readRequestCount() : 0);
         setConnected(true);
@@ -470,7 +460,6 @@ export default function Webchat() {
         failure instanceof ChatError &&
         ["PAUSED", "BLOCKED"].includes(failure.code ?? "")
       ) {
-        availability.current = true;
         setChat({
           status: failure.code ?? "PAUSED",
           notice: failure.message,
@@ -513,10 +502,7 @@ export default function Webchat() {
       polling = true;
       try {
         const revision = streamRevision.current;
-        const state = await loadChatState(
-          initial || availability.current,
-          loaded.current ? undefined : 8000,
-        );
+        const state = await loadChatState(loaded.current ? undefined : 8000);
         if (cancelled || deleted.current) return;
         if (revision === streamRevision.current) acceptState(state);
         pollFailures.current = 0;

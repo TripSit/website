@@ -20,7 +20,9 @@ the design context.
 
 The browser uses same-origin `/api/v2/webchat/*`. Route that namespace to TripBot,
 as the existing reverse proxy routes `/api`. No website API proxy, new browser
-credentials, public webhook URL, or website environment variable is needed.
+credentials or public webhook URL is needed. The only website environment
+variable is the optional `WEBCHAT_MODE` (see
+[Switching back to WidgetBot](#switching-back-to-widgetbot)).
 For local standalone Next.js development, proxy this API namespace to the local
 TripBot service. A Next.js server on its own returns an unavailable-chat message.
 
@@ -118,6 +120,40 @@ replaces this chat for the rest of the visit, with a line saying why:
 
 Volunteers in the backup chat can't see the earlier conversation, and the page
 says so.
+
+## Switching back to WidgetBot
+
+If TripBot's chat goes wrong, set the website's `WEBCHAT_MODE=widgetbot` and
+restart the website container: `/webchat` is the old page again, only the
+WidgetBot embed under the site header and footer, and it never calls TripBot.
+Unset it (or set `tripbot`) and restart to bring TripBot's chat back. The page
+reads the variable on each request, so no rebuild is needed.
+
+The servers pass the website only the variables their compose file lists, so
+TripSit/live's `docker-compose.website.yml` needs this line under the `website`
+service's `environment:` once, before the switch can work:
+
+```yaml
+WEBCHAT_MODE: ${WEBCHAT_MODE:-}
+```
+
+Then set the value where that server keeps the website's settings (the uat
+deployer reads TripSit/live's `.env` and its own `website.env`) and recreate
+the website container, for example with `docker compose … up -d --no-deps
+website` using the same compose and env files as the deployer, or by
+redeploying. Recreating starts the existing image with the new environment;
+nothing is rebuilt.
+
+While it is set:
+
+- Nobody can start a TripBot conversation. Visitors who were in one see
+  WidgetBot instead, and replies in their support threads don't reach them.
+  The threads stay in Discord, and a visitor's browser picks the conversation
+  up again once the switch is undone, if their 6-day session hasn't run out.
+- TripBot itself keeps running. To also stop its guest chat API, set TripBot's
+  `WEBCHAT_ENABLED=false` (TripBot reads its whole `.env`) and restart TripBot.
+  On its own, without `WEBCHAT_MODE`, that already sends every visitor to the
+  backup chat above, with a line saying the chat service isn't responding.
 
 ## Checks
 

@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import WebchatPage from "@/pages/webchat";
+import WebchatPage, { getServerSideProps } from "@/pages/webchat";
+import { webchatMode } from "@/utils/webchatMode.server";
 
 const fetchMock = jest.fn();
 const state = (status = "NEW", messages: object[] = []) => ({
@@ -1491,5 +1492,42 @@ describe("resources", () => {
     expect(
       screen.getByRole("region", { name: "Things that might help" }),
     ).toBeVisible();
+  });
+});
+
+describe("WEBCHAT_MODE, the way back to WidgetBot", () => {
+  afterEach(() => {
+    delete process.env.WEBCHAT_MODE;
+  });
+  test.each([
+    [undefined, "tripbot"],
+    ["", "tripbot"],
+    ["tripbot", "tripbot"],
+    ["widgetbot", "widgetbot"],
+    [" WidgetBot\n", "widgetbot"],
+    ["widget-bot", "tripbot"],
+  ])("reads %j as %s", (value, mode) => {
+    expect(webchatMode(value)).toBe(mode);
+  });
+  test("is read on each request, so a restart is enough to switch", async () => {
+    expect(await getServerSideProps()).toEqual({
+      props: { mode: "tripbot" },
+    });
+    process.env.WEBCHAT_MODE = "widgetbot";
+    expect(await getServerSideProps()).toEqual({
+      props: { mode: "widgetbot" },
+    });
+  });
+  test("shows only the old WidgetBot chat, and never asks TripBot", async () => {
+    render(<WebchatPage mode="widgetbot" />);
+    expect(await screen.findByTitle("Discord chat embed")).toBeVisible();
+    expect(
+      screen.getByRole("heading", { name: "TripSit live chat" }),
+    ).toBeInTheDocument();
+    // The site header and footer, as before TripBot's guest chat.
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeVisible();
+    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+    expect(screen.queryByLabelText("What should we call you?")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

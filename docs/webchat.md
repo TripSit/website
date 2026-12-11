@@ -53,7 +53,21 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
   volunteers' messages become links that open in a new tab without a referrer;
   nothing else is rendered as markup. Messages from earlier days
   show their date. Replies that arrive while the tab is hidden are counted in
-  its title, and returning to the tab checks for news at once.
+  its title with a soft chime (at most one every ten seconds), and returning
+  to the tab checks for news at once.
+- When a visitor goes quiet, a volunteer can press **🔔 Get their attention**
+  in Discord. TripBot posts "_Name_ is checking in: are you still there?" in
+  the conversation, and its state carries `attentionAt` for two minutes. The
+  page plays a two-note chime, and if the visitor is in another tab, window or
+  app, the tab's title and icon flash until they come back to it. Each request
+  alerts once, even across a reload. The 🔔 Sound button beside “I’m good
+  now!” turns the chimes off or on again; the choice is kept in the browser
+  (`tripsit.webchat.sound`) and cleared when the visitor deletes their
+  conversation. Sounds are made in the browser, so nothing is downloaded, and
+  browsers only play them once the visitor has clicked or typed on the page,
+  which they have by the time they're talking. A phone that has put the
+  browser to sleep can't play them; the message waits in the conversation.
+  An older TripBot leaves `attentionAt` out, and the page carries on as before.
 - Visitors send text only. Pasting or dropping a picture or file into the
   message box is refused with an explanation (text pasted alongside a picture
   still pastes), and pictures are never shown on a visitor's own messages.

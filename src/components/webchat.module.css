@@ -468,6 +468,17 @@
   min-height: 40px;
   padding: 8px 18px;
 }
+.toolbarActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shell .toolbar .sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+}
 .callout {
   padding: 16px 20px;
   border-bottom: 1px solid var(--chat-soft-line);
@@ -958,6 +969,15 @@
   .toolbar {
     flex-wrap: wrap;
     padding: 12px 14px;
+  }
+  /* The bell alone says whether sounds are on; its name stays for screen readers. */
+  .soundLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .messages {
     height: clamp(260px, calc(100dvh - 400px), 480px);

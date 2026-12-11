@@ -273,6 +273,35 @@ test("requires explicit confirmation before deleting a conversation", async () =
   await screen.findByRole("heading", { name: "Conversation deleted" });
   expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
 });
+test("lets the visitor turn alert sounds off, until they delete their conversation", async () => {
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  const { unmount } = render(<WebchatPage />);
+  const sound = await screen.findByRole("button", { name: "Sound" });
+  expect(sound).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(sound);
+  expect(sound).toHaveAttribute("aria-pressed", "false");
+  expect(localStorage.getItem("tripsit.webchat.sound")).toBe("off");
+  unmount();
+  render(<WebchatPage />);
+  expect(await screen.findByRole("button", { name: "Sound" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  fireEvent.click(screen.getByText("Privacy and your conversation"));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete my conversation" }),
+  );
+  fetchMock.mockResolvedValueOnce(response({ deleted: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+  await screen.findByRole("heading", { name: "Conversation deleted" });
+  expect(localStorage.getItem("tripsit.webchat.sound")).toBeNull();
+});
+test("hides the sound button once the conversation has ended", async () => {
+  fetchMock.mockResolvedValue(response(state("CLOSED")));
+  render(<WebchatPage />);
+  await screen.findByRole("heading", { name: "Conversation ended" });
+  expect(screen.queryByRole("button", { name: "Sound" })).toBeNull();
+});
 const backupEmbed = () => screen.findByTitle("Discord chat embed");
 const outage = /chat service isn’t responding/;
 test.each([
@@ -1209,6 +1238,68 @@ test("counts replies in the tab title while it is hidden, and checks at once on 
     expect(document.title).toBe("Live Chat - TripSit");
     await waitFor(() => expect(fetchMock.mock.calls).toHaveLength(calls + 1));
   } finally {
+    Object.defineProperty(globalThis, "EventSource", {
+      configurable: true,
+      value: undefined,
+    });
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      get: () => false,
+    });
+  }
+});
+
+test("flashes the tab when a volunteer asks for the visitor's attention while they're away", async () => {
+  let listener: (event: { data: string }) => void = () => {};
+  class Stream {
+    onerror = null;
+    addEventListener(_event: string, callback: typeof listener) {
+      listener = callback;
+    }
+    close() {}
+  }
+  Object.defineProperty(globalThis, "EventSource", {
+    configurable: true,
+    value: Stream,
+  });
+  let hidden = false;
+  Object.defineProperty(document, "hidden", {
+    configurable: true,
+    get: () => hidden,
+  });
+  const focus = jest.spyOn(document, "hasFocus").mockReturnValue(true);
+  document.title = "Live Chat - TripSit";
+  const checkIn = {
+    id: "2",
+    author: "TripBot",
+    text: "🔔 Helper is checking in: are you still there? Reply here when you can.",
+    at: new Date().toISOString(),
+    guest: false,
+  };
+  try {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    render(<WebchatPage />);
+    await screen.findByLabelText("Your message");
+    hidden = true;
+    focus.mockReturnValue(false);
+    act(() =>
+      listener({
+        data: JSON.stringify({
+          ...state("OPEN", [checkIn]),
+          attentionAt: new Date().toISOString(),
+        }),
+      }),
+    );
+    expect(document.title).toBe("🔔 Are you still there?");
+    expect(screen.getByText(/is checking in/)).toBeInTheDocument();
+    hidden = false;
+    focus.mockReturnValue(true);
+    act(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(document.title).toBe("Live Chat - TripSit");
+  } finally {
+    focus.mockRestore();
     Object.defineProperty(globalThis, "EventSource", {
       configurable: true,
       value: undefined,

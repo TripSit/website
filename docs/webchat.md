@@ -5,8 +5,10 @@ The `chat.tripsit.me` redirect remains unchanged. Visitors choose a name and ans
 TripBot's existing triage/situation questions, then see only their support thread.
 The page omits the full site navigation and Discord channel list. Safety guidance
 sits above the conversation, warm-line/Fireside links appear before intake, and an
-expandable request summary keeps intake out of the message feed. The unused WidgetBot dependency is retained for now; removing it is a separate
-dependency change requiring code-owner review.
+expandable request summary keeps intake out of the message feed. WidgetBot stays as
+the backup chat (see below). As with WidgetBot before, `/webchat` is in the
+sitemap and open to search engines: people search for TripSit's live chat, and
+the page holds nothing private until a visitor asks for help.
 
 TripBot owns guest sessions, private thread creation, webhook delivery, replies,
 helper controls, reminders, and retention. See the sibling repository's
@@ -30,16 +32,66 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
 
 ## Browser behavior
 
+- Opening the page creates nothing. When the visitor presses “Ask for
+  support”, the page creates the session (`POST /session`, which sets the
+  HttpOnly cookie) and then sends the request (`POST /request`). Creating the
+  session first means a request whose answer is slow or lost can still be
+  picked up from the session (it shows as opening) instead of leaving a Discord
+  thread nobody can reach. This needs the matching TripBot change: an older
+  TripBot answers a visit without a cookie with 401, which the page shows as an
+  expired session (“Start a new conversation” still works).
 - Refresh resumes the conversation using an HttpOnly cookie. Names do not recover
   or authorize sessions. Clearing cookies loses access.
 - The page polls every five seconds with backoff, displaying the latest 100
-  messages as escaped plain text. Attachments have a text placeholder.
+  messages as escaped plain text. Attachments have a text placeholder. Web
+  addresses in volunteers' messages become links that open in a new tab without
+  a referrer; nothing else is rendered as markup. Messages from earlier days
+  show their date. Replies that arrive while the tab is hidden are counted in
+  its title, and returning to the tab checks for news at once.
 - Pending sends retain their request ID. Uncertain delivery is shown explicitly;
-  checking delivery never blindly posts another copy.
-- The visitor can resolve the request. Staff resolution/revocation also stops
-  browser sending. Disconnecting alone does not close the request.
-- Privacy details expose session inspection and explicit conversation deletion,
-  with confirmation. Staff coordination threads are never sent to the browser.
+  checking delivery never blindly posts another copy, and TripBot finds a
+  message that did arrive. When TripBot answers that nothing was posted
+  (`NOT_SENT`, a closed chat, a rate limit or another 4xx), the message stays in
+  the box to change or send again.
+- The visitor ends the conversation with “I’m good now!”. As for Discord
+  members, a volunteer marking it resolved leaves it open until then: the page
+  follows TripBot's `writable` flag, and falls back to treating only open and
+  owned conversations as writable when TripBot doesn't send it. Staff
+  revocation and archiving also stop browser sending. Disconnecting alone does
+  not close the request.
+- Privacy details show what TripBot stores for the session on the page (name,
+  dates, message count, whether a network record is kept or blocked) with a
+  copy to download, and explicit conversation deletion with confirmation. The
+  confirmation says that deletion removes the conversation, name and browser
+  access, while the support team's own notes are kept for moderation until the
+  normal schedule removes them. Afterwards “Start a new conversation” goes back
+  to the request form; as on a first visit, no session is created until the
+  visitor asks for support. Staff coordination threads are never sent to the
+  browser.
+
+## Backup chat
+
+When TripBot's chat can't help, the page connects the visitor to the WidgetBot
+embed of the public Discord channel instead (`src/components/WidgetBotChat.tsx`,
+loaded only when shown, with the generated guest name from `webchatGuest.ts`). It
+replaces this chat for the rest of the visit, with a line saying why:
+
+- TripBot can't be reached when the page loads: no answer within 8 seconds, a
+  network error, a 5xx, 403, 404 or 429, or an answer that isn't JSON (such as a
+  proxy's error page). A pause or block by the support team is a real answer and
+  is shown as before.
+- TripBot answers `UNAVAILABLE`: the bot is offline or the support channels,
+  roles or permissions are wrong, so no conversation could be opened. An open
+  conversation keeps working.
+- A request TripBot couldn't take: a 5xx or no answer, with no conversation
+  found afterwards, or `UNAVAILABLE`.
+- The visitor chooses it after a request failed to open ("Use the backup chat",
+  next to "Try again", which starts over with what they wrote), or after about
+  half a minute without reaching TripBot during a conversation. The page keeps
+  trying meanwhile and drops the offer once TripBot answers.
+
+Volunteers in the backup chat can't see the earlier conversation, and the page
+says so.
 
 ## Checks
 
@@ -61,7 +113,9 @@ node scripts/verify-webchat-browser.mjs
 ```
 
 The script intercepts chat API requests with synthetic replies, tests intake,
-send, and resolve, checks horizontal overflow at 320, 390, 768, 1024, and 1440px,
+a volunteer's link, send, a resolved chat that stays open, resolve, paused and
+blocked states, and the WidgetBot backup chat when TripBot is unavailable or
+unreachable, checks horizontal overflow at 320, 390, 768, 1024, and 1440px,
 and captures screenshots in a new private temporary directory whose path is
 printed on completion. Mobile and desktop screenshots were visually inspected.
 `WEBCHAT_TEST_ORIGIN` can select another localhost port.

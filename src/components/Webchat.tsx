@@ -143,6 +143,20 @@ async function api<T>(
   return result;
 }
 
+// The session, and its cookie, are created just before the first request, not when the page opens. A request
+// whose answer is slow or lost can then still be picked up from the session.
+async function openRequest(
+  body: object,
+  newSession: boolean,
+): Promise<ChatState> {
+  if (newSession) {
+    const session = await api<ChatState>("/session", "POST", {});
+    // Paused, unavailable, or already past the form: there's nothing to send.
+    if (session.status !== "NEW") return session;
+  }
+  return api<ChatState>("/request", "POST", body);
+}
+
 const formText = (data: FormData, name: string) => {
   const value = data.get(name);
   return typeof value === "string" ? value : "";
@@ -354,6 +368,8 @@ export default function Webchat() {
     intro: string;
   } | null>(null);
   const loaded = useRef(false);
+  // Whether this page already has a session: TripBot's cookie is HttpOnly, so the page can't look.
+  const haveSession = useRef(false);
   const pollFailures = useRef(0);
   const [unreachable, setUnreachable] = useState(false);
   const [chat, setChat] = useState<ChatState | null>(null);
@@ -574,19 +590,23 @@ export default function Webchat() {
     setBusy(true);
     setError("");
     try {
-      const state = await api<ChatState>("/request", "POST", {
-        displayName: data.get("displayName"),
-        triage: data.get("triage"),
-        intro: data.get("intro"),
-        ...(shareContext
-          ? {
-              browserContext: {
-                requestNumber,
-                utcOffsetMinutes: new Date().getTimezoneOffset(),
-              },
-            }
-          : {}),
-      });
+      const state = await openRequest(
+        {
+          displayName: data.get("displayName"),
+          triage: data.get("triage"),
+          intro: data.get("intro"),
+          ...(shareContext
+            ? {
+                browserContext: {
+                  requestNumber,
+                  utcOffsetMinutes: new Date().getTimezoneOffset(),
+                },
+              }
+            : {}),
+        },
+        !haveSession.current,
+      );
+      haveSession.current = true;
       acceptState(state);
       recordRequest(state, requestNumber);
     } catch (failure) {
@@ -675,6 +695,7 @@ export default function Webchat() {
     setError("");
     try {
       const state = await api<ChatState>("/session", "POST", { restart: true });
+      haveSession.current = true;
       if (!retrying) setRetryIntake(null);
       // An older TripBot can't restart a failed request.
       else if (state.status === "FAILED")

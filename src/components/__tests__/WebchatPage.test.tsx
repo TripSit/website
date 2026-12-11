@@ -50,13 +50,19 @@ test("creates no session when the page opens, only when the visitor asks for sup
   render(<WebchatPage />);
   await screen.findByLabelText("What should we call you?");
   expect(fetchMock.mock.calls.map((call) => call[1].method)).toEqual(["GET"]);
-  fetchMock.mockResolvedValue(response(state("OPEN")));
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValue(response(state("OPEN")));
   await submitIntake();
   await screen.findByRole("log");
   const writes = fetchMock.mock.calls.filter(
     (call) => call[1].method === "POST",
   );
-  expect(writes.map((call) => call[0])).toEqual(["/api/v2/webchat/request"]);
+  // The session (and its cookie) comes first, so a lost answer to the request can be picked up again.
+  expect(writes.map((call) => call[0])).toEqual([
+    "/api/v2/webchat/session",
+    "/api/v2/webchat/request",
+  ]);
   expect(writes[0][1]).toEqual(
     expect.objectContaining({ credentials: "same-origin" }),
   );
@@ -70,12 +76,14 @@ test("submits the existing intake fields and switches to one conversation", asyn
     screen.getByLabelText("What’s going on? Give us the details!"),
     { target: { value: "Feeling anxious" } },
   );
-  fetchMock.mockResolvedValueOnce(response(state("OPEN")));
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValueOnce(response(state("OPEN")));
   fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
   expect(
     await screen.findByRole("log", { name: "Conversation" }),
   ).toBeVisible();
-  expect(fetchMock.mock.calls[1][1].body).toBe(
+  expect(fetchMock.mock.calls[2][1].body).toBe(
     JSON.stringify({
       displayName: "Ally",
       triage: "",
@@ -283,21 +291,54 @@ test("sends a request TripBot can't take to the backup chat", async () => {
 test("sends a request to the backup chat when support stopped being available", async () => {
   render(<WebchatPage />);
   await screen.findByLabelText("What should we call you?");
-  fetchMock.mockResolvedValueOnce(
-    response({ code: "UNAVAILABLE", error: "Unavailable" }, 503),
-  );
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValueOnce(
+      response({ code: "UNAVAILABLE", error: "Unavailable" }, 503),
+    );
   await submitIntake();
   expect(await backupEmbed()).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent(
     /can’t open new conversations/,
   );
 });
+test("picks a request whose answer was lost back up from its session", async () => {
+  render(<WebchatPage />);
+  await screen.findByLabelText("What should we call you?");
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockResolvedValue(response(state("PREPARING")));
+  await submitIntake();
+  expect(await screen.findByText("Opening your conversation…")).toBeVisible();
+  expect(screen.queryByTitle("Discord chat embed")).toBeNull();
+});
+test("doesn't create a second session after starting over", async () => {
+  fetchMock.mockResolvedValue(response(state("CLOSED")));
+  render(<WebchatPage />);
+  fetchMock.mockResolvedValue(response(state()));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Start a new conversation" }),
+  );
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  await submitIntake();
+  await screen.findByRole("log");
+  const writes = fetchMock.mock.calls
+    .filter((call) => call[1].method === "POST")
+    .map((call) => [call[0], call[1].body]);
+  expect(writes).toEqual([
+    ["/api/v2/webchat/session", JSON.stringify({ restart: true })],
+    ["/api/v2/webchat/request", expect.any(String)],
+  ]);
+});
 test("explains a rejected request without leaving for the backup chat", async () => {
   render(<WebchatPage />);
   await screen.findByLabelText("What should we call you?");
-  fetchMock.mockResolvedValueOnce(
-    response({ error: "Enter a name (1–32 characters)." }, 400),
-  );
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValueOnce(
+      response({ error: "Enter a name (1–32 characters)." }, 400),
+    );
   await submitIntake();
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Enter a name (1–32 characters).",
@@ -317,10 +358,13 @@ test("lets the visitor try a failed opening again without rewriting it, or use t
   fetchMock.mockResolvedValue(response(state()));
   render(<WebchatPage />);
   await screen.findByLabelText("What should we call you?");
-  fetchMock.mockResolvedValue(response(state("FAILED")));
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValue(response(state("FAILED")));
   await submitIntake();
+  const retry = await screen.findByRole("button", { name: "Try again" });
   fetchMock.mockResolvedValue(response(state()));
-  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  fireEvent.click(retry);
   expect(
     await screen.findByLabelText("What’s going on? Give us the details!"),
   ).toHaveValue("Feeling anxious");
@@ -576,7 +620,9 @@ test("counts confirmed requests locally and shares context only when selected", 
     });
     expect(share).not.toBeChecked();
     fireEvent.click(share);
-    fetchMock.mockResolvedValueOnce(response(state("OPEN")));
+    fetchMock
+      .mockResolvedValueOnce(response(state()))
+      .mockResolvedValueOnce(response(state("OPEN")));
     fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
     await screen.findByRole("log");
     expect(
@@ -961,7 +1007,9 @@ test("does not read, save, or share optional context before opt-in", async () =>
       screen.getByLabelText("What’s going on? Give us the details!"),
       { target: { value: "Help" } },
     );
-    fetchMock.mockResolvedValue(response(state("OPEN")));
+    fetchMock
+      .mockResolvedValueOnce(response(state()))
+      .mockResolvedValue(response(state("OPEN")));
     fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
     await screen.findByLabelText("Your message");
     expect(reads).not.toHaveBeenCalledWith(key);

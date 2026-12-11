@@ -833,6 +833,7 @@ export default function Webchat() {
   }
   const writable = canWrite(chat);
   const connectionText = connectionLabel(chat?.status, connected);
+  const canSend = !busy && connected && Boolean(pending || draft.trim());
   let sendLabel = "Send message";
   if (pending) sendLabel = "Check delivery";
   if (busy) sendLabel = "Sending…";
@@ -1143,7 +1144,21 @@ export default function Webchat() {
                 maxLength={2000}
                 value={draft}
                 readOnly={Boolean(pending)}
+                enterKeyHint="send"
+                aria-describedby="chat-message-keys"
                 onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  // Enter sends, as in most chats, and Shift+Enter starts a new line. An input
+                  // method that is still composing (Japanese, Chinese, …) keeps its Enter.
+                  if (
+                    event.key !== "Enter" ||
+                    event.shiftKey ||
+                    event.nativeEvent.isComposing
+                  )
+                    return;
+                  event.preventDefault();
+                  if (canSend) event.currentTarget.form?.requestSubmit();
+                }}
                 onPaste={(event) =>
                   refuseFiles(event, event.clipboardData, setError)
                 }
@@ -1152,6 +1167,9 @@ export default function Webchat() {
                 }
                 disabled={busy}
               />
+              <p id="chat-message-keys" className={styles.keysHint}>
+                Enter sends. Shift+Enter starts a new line.
+              </p>
               <div className={styles.sendRow}>
                 <span className={styles.hint}>{draft.length}/2,000</span>
                 <WebchatEmojiPicker
@@ -1174,10 +1192,7 @@ export default function Webchat() {
                     Continue without resending
                   </button>
                 )}
-                <button
-                  type="submit"
-                  disabled={busy || !connected || (!pending && !draft.trim())}
-                >
+                <button type="submit" disabled={!canSend}>
                   {sendLabel}
                 </button>
               </div>

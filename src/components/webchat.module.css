@@ -200,6 +200,17 @@
 .composer {
   padding-top: 16px;
 }
+/* Pulled up under the message box. Phones show a Send key instead, so they don't need it. */
+.keysHint {
+  margin: -6px 0 0;
+  color: var(--chat-muted);
+  font-size: 13px;
+}
+@media (hover: none) and (pointer: coarse) {
+  .keysHint {
+    display: none;
+  }
+}
 .sendRow {
   display: flex;
   flex-wrap: wrap;

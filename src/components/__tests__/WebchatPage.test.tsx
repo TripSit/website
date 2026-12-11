@@ -115,6 +115,52 @@ test("resumes the thread and displays helper text safely", async () => {
     screen.getByRole("heading", { name: "A volunteer is helping" }),
   ).toBeVisible();
 });
+describe("the Enter key", () => {
+  const sends = () =>
+    fetchMock.mock.calls.filter((call) => call[0].endsWith("/messages"));
+  async function typed(value: string) {
+    fetchMock.mockResolvedValue(response(state("OPEN")));
+    render(<WebchatPage />);
+    const composer = await screen.findByLabelText("Your message");
+    fireEvent.change(composer, { target: { value } });
+    return composer;
+  }
+  test("sends the message", async () => {
+    const composer = await typed("Hello");
+    expect(composer).toHaveAccessibleDescription(
+      "Enter sends. Shift+Enter starts a new line.",
+    );
+    fetchMock.mockResolvedValueOnce(response({ uncertain: false }));
+    // Prevented, so no new line goes into the box.
+    expect(fireEvent.keyDown(composer, { key: "Enter" })).toBe(false);
+    await waitFor(() => expect(composer).toHaveValue(""));
+    expect(sends()).toHaveLength(1);
+    expect(JSON.parse(sends()[0][1].body)).toEqual(
+      expect.objectContaining({ text: "Hello" }),
+    );
+  });
+  test("leaves Shift+Enter to start a new line", async () => {
+    const composer = await typed("First line");
+    expect(fireEvent.keyDown(composer, { key: "Enter", shiftKey: true })).toBe(
+      true,
+    );
+    expect(sends()).toHaveLength(0);
+    expect(composer).toHaveValue("First line");
+  });
+  test("leaves an input method's Enter alone while it is composing", async () => {
+    const composer = await typed("にほん");
+    expect(
+      fireEvent.keyDown(composer, { key: "Enter", isComposing: true }),
+    ).toBe(true);
+    expect(sends()).toHaveLength(0);
+  });
+  test("sends nothing, and adds no line, when there is nothing to send", async () => {
+    const composer = await typed("   ");
+    expect(fireEvent.keyDown(composer, { key: "Enter" })).toBe(false);
+    expect(sends()).toHaveLength(0);
+    expect(composer).toHaveValue("   ");
+  });
+});
 test("retries uncertain sends with the same request ID", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);

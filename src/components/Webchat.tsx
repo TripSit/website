@@ -17,6 +17,12 @@ import WidgetBotChat from "./WidgetBotChat";
 import WebchatEmojiPicker from "./WebchatEmojiPicker";
 import WebchatPicture, { ChatMedia } from "./WebchatPicture";
 import WebchatResources from "./WebchatResources";
+import {
+  readSoundOn,
+  rememberSoundOn,
+  replyChime,
+  useTabAlerts,
+} from "./webchatAlerts";
 
 type ChatMessage = {
   id: string;
@@ -36,6 +42,8 @@ type ChatState = {
   intake?: { triage: string; intro: string } | null;
   // Whether the guest can send messages. Older TripBot versions leave it out (see canWrite).
   writable?: boolean;
+  // When a volunteer pressed "Get their attention", for two minutes after. Older TripBot versions leave it out.
+  attentionAt?: string | null;
 };
 type SessionData = {
   displayName: string | null;
@@ -301,40 +309,6 @@ function EndedNotice({
   );
 }
 
-// Replies that arrive while the tab is hidden are counted in its title until the visitor comes back.
-function useUnreadTitle() {
-  const known = useRef<Set<string> | null>(null);
-  const unread = useRef(0);
-  const plainTitle = useRef("");
-  useEffect(() => {
-    const restore = () => {
-      if (!unread.current) return;
-      document.title = plainTitle.current;
-      unread.current = 0;
-    };
-    const comeBack = () => {
-      if (!document.hidden) restore();
-    };
-    document.addEventListener("visibilitychange", comeBack);
-    return () => {
-      document.removeEventListener("visibilitychange", comeBack);
-      restore();
-    };
-  }, []);
-  return useCallback((messages: ChatMessage[]) => {
-    const seen = known.current;
-    known.current = new Set(messages.map((message) => message.id));
-    if (!seen || !document.hidden) return;
-    const fresh = messages.filter(
-      (message) => !message.guest && !seen.has(message.id),
-    ).length;
-    if (!fresh) return;
-    if (!unread.current) plainTitle.current = document.title;
-    unread.current += fresh;
-    document.title = `(${unread.current}) ${plainTitle.current}`;
-  }, []);
-}
-
 // A volunteer's "resolved" leaves the chat open until the guest ends it, where TripBot says so.
 const canWrite = (chat: ChatState | null): boolean =>
   chat !== null && (chat.writable ?? active.has(chat.status));
@@ -504,11 +478,14 @@ export default function Webchat() {
   const log = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
-  const noteMessages = useUnreadTitle();
+  const [soundOn, setSoundOn] = useState(readSoundOn);
+  const { noteMessages, noteAttention } = useTabAlerts(soundOn);
   const acceptState = useCallback(
     (state: ChatState) => {
       if (!deleted.current) {
         loaded.current = true;
+        // First, so a volunteer's request for attention and its message make one chime.
+        noteAttention(state.attentionAt);
         noteMessages(state.messages);
         // TripBot can't open a conversation right now; one already open keeps working.
         if (state.status === "UNAVAILABLE") {
@@ -524,7 +501,7 @@ export default function Webchat() {
         }
       }
     },
-    [noteMessages],
+    [noteAttention, noteMessages],
   );
 
   const streamConnected = useRef(false);
@@ -853,6 +830,13 @@ export default function Webchat() {
     setChat({ status: "NEW", displayName: null, messages: [] });
     setRetry((value) => value + 1);
   }
+  function toggleSound() {
+    const on = !soundOn;
+    setSoundOn(on);
+    rememberSoundOn(on);
+    // A click lets the browser play it, so the visitor hears what they've turned on.
+    if (on) void replyChime();
+  }
   async function endConversation(remove = false) {
     setBusy(true);
     setError("");
@@ -864,6 +848,8 @@ export default function Webchat() {
         setDisplayName("");
         rememberRequestCount(0);
         setRequestCount(0);
+        rememberSoundOn(true);
+        setSoundOn(true);
         setChat({ status: "DELETED", displayName: null, messages: [] });
         setSessionData(null);
       } else acceptState(await api<ChatState>("/resolve", "POST", {}));
@@ -1105,14 +1091,26 @@ export default function Webchat() {
             <div className={styles.toolbar}>
               <h2>{statusText[chat.status] ?? "Your conversation"}</h2>
               {writable && (
-                <button
-                  className={styles.secondary}
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void endConversation()}
-                >
-                  I’m good now!
-                </button>
+                <div className={styles.toolbarActions}>
+                  <button
+                    className={`${styles.secondary} ${styles.sound}`}
+                    type="button"
+                    aria-pressed={soundOn}
+                    title="Play a sound when a volunteer replies while you’re away, or asks if you’re still there"
+                    onClick={toggleSound}
+                  >
+                    <span aria-hidden="true">{soundOn ? "🔔" : "🔕"}</span>
+                    <span className={styles.soundLabel}>Sound</span>
+                  </button>
+                  <button
+                    className={styles.secondary}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void endConversation()}
+                  >
+                    I’m good now!
+                  </button>
+                </div>
               )}
             </div>
             {chat.status === "FAILED" && (

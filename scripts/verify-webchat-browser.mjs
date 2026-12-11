@@ -257,6 +257,66 @@ try {
     );
   }
   await page.setViewport({ width: 1440, height: 900 });
+  // The Sound button turns chimes off and on again.
+  const sound = 'button[aria-pressed][title*="sound"]';
+  assert.equal(await page.$eval(sound, (b) => b.textContent), "🔔Sound");
+  await page.click(sound);
+  assert.equal(
+    await page.$eval(sound, (b) => b.getAttribute("aria-pressed")),
+    "false",
+  );
+  await page.click(sound);
+  assert.equal(
+    await page.$eval(sound, (b) => b.getAttribute("aria-pressed")),
+    "true",
+  );
+  // A volunteer's "Get their attention" flashes the tab's title and icon while the visitor is away.
+  const plainTitle = await page.title();
+  const icons = () =>
+    page.$$eval('link[rel~="icon"]', (links) =>
+      links.map((link) => link.getAttribute("href")),
+    );
+  const plainIcons = await icons();
+  assert.ok(plainIcons.length > 0);
+  const away = (value) =>
+    page.evaluate((value) => {
+      window.away = value;
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => window.away,
+      });
+      document.hasFocus = () => !window.away;
+      document.dispatchEvent(new Event("visibilitychange"));
+      if (!value) window.dispatchEvent(new Event("focus"));
+    }, value);
+  await away(true);
+  state.attentionAt = new Date().toISOString();
+  state.messages.push({
+    id: "5",
+    author: "TripBot",
+    text: "🔔 Volunteer is checking in: are you still there? Reply here when you can.",
+    at: new Date().toISOString(),
+    guest: false,
+  });
+  await page.waitForFunction(() => document.title.startsWith("🔔"), {
+    timeout: 15000,
+  });
+  const flashing = await icons();
+  assert.ok(flashing.every((href) => href.startsWith("data:image/svg+xml")));
+  const firstTitle = await page.title();
+  await page.waitForFunction(
+    (title) => document.title !== title && document.title.startsWith("🔔"),
+    {},
+    firstTitle,
+  );
+  await away(false);
+  await page.waitForFunction(
+    (title) => document.title === title,
+    {},
+    plainTitle,
+  );
+  assert.deepEqual(await icons(), plainIcons);
+  delete state.attentionAt;
   // A volunteer's "resolved" leaves the chat open until the visitor ends it.
   state.status = "RESOLVED";
   state.writable = true;
@@ -337,7 +397,7 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log(
-    `PASS: indexable page, intake, conversation, volunteer link and picture, emoji, resources, send, resolved-but-open, resolve, help again, paused/blocked, and WidgetBot fallback; no horizontal overflow at 320–1440px. Screenshots: ${directory}`,
+    `PASS: indexable page, intake, conversation, volunteer link and picture, emoji, resources, send, sound toggle, attention flash, resolved-but-open, resolve, help again, paused/blocked, and WidgetBot fallback; no horizontal overflow at 320–1440px. Screenshots: ${directory}`,
   );
 } finally {
   await browser.close();

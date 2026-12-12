@@ -13,7 +13,7 @@ test("hosts the current privacy policy with its local footer links", () => {
       name: "Viewing and deleting your information",
     }),
   ).toBeVisible();
-  expect(article.getByText("Last updated: 26 November 2026")).toBeVisible();
+  expect(article.getByText("Last updated: 11 December 2026")).toBeVisible();
   expect(
     article.getByRole("link", { name: "Reflect's privacy policy" }),
   ).toHaveAttribute("href", "/reflect/privacy");
@@ -307,4 +307,14 @@ test("covers deleted-message copies, log posting, and security incidents", () =>
     article.getByText(/accessed TripBot's data without authorization/),
   ).toHaveTextContent(/notify Discord and the affected users/);
   expect(screen.getByRole("article")).not.toHaveTextContent(/mindset/);
+});
+
+test("separates public chat consent from private support and explains local retention", () => {
+  render(<PrivacyPage />);
+  const article = screen.getByRole("article");
+  expect(article).toHaveTextContent(
+    /Join public chat.*WidgetBot.*public Discord channel/,
+  );
+  expect(article).toHaveTextContent(/30 days after its last confirmed opt-in/);
+  expect(article).toHaveTextContent(/Hiding or forgetting does not end access/);
 });

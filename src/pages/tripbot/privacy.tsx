@@ -8,7 +8,7 @@ export default function PrivacyPage() {
       path="/tripbot/privacy"
       section={{ label: "TripBot", href: "/tripbot" }}
       description="What TripBot collects, how it uses and shares information, its retention and deletion limits, and how to contact TripSit about privacy."
-      updated="26 November 2026"
+      updated="11 December 2026"
     >
       <h2 id="TripSit's_Privacy_Policy">TripBot&apos;s Privacy Policy</h2>
       <p>
@@ -336,6 +336,59 @@ export default function PrivacyPage() {
         review and decide appeals on the website&apos;s staff dashboard. Appeal
         records follow the viewing, deletion, and retention rules in this
         policy.
+      </p>
+
+      <h3 id="Guest_webchat">Guest webchat</h3>
+      <p>
+        Private support and public chat have different audiences. If you choose
+        Join public chat, your browser connects to WidgetBot, a third-party
+        service that displays a public Discord channel. Other people can read
+        what you post. A generated name and avatar are kept for this tab. The
+        website does not forward your private messages, intake answers or chosen
+        name to WidgetBot. Closing the embed does not delete public posts.
+      </p>
+      <p>
+        Guest webchat does not require a Discord account. Your chosen name,
+        intake answers, and messages are shared with volunteers in a private
+        Discord support thread; their replies are shown in your browser. Staff
+        discussion threads are excluded. Discord stores the conversation.
+        TripBot stores a hashed browser session, chosen name, ticket references,
+        and delivery IDs, and briefly caches messages in memory. Your browser
+        only saves your chosen name for future requests if you ask it to. A
+        separate, optional choice shares your local time and the number of
+        opted-in requests on this browser with volunteers. This count is
+        browser-reported and can be reset. Both choices start off. Each saved
+        value expires 30 days after its last confirmed opt-in. Webchat removes
+        expired values the next time it opens or checks them. Resetting the
+        count stops future sharing until you opt in again. Forget saved details
+        clears these preferences, sound settings and the tab’s saved backup
+        identity. Anyone using the same browser session can reveal a hidden
+        conversation. Hiding or forgetting does not end access. Shared snapshots
+        remain with the conversation even after you reset the count. Webchat
+        offers access and deletion controls. Deleting your conversation removes
+        the support thread, your chosen name, delivery IDs and your
+        browser&apos;s access at once; the support team&apos;s own notes about
+        it, and the session&apos;s network record, are kept for moderation until
+        the ticket retention schedule removes them. Guest metadata and support
+        threads follow that schedule (six days in production), subject to
+        cleanup delays described above.
+      </p>
+
+      <p>
+        For webchat abuse prevention, TripBot stores a keyed network hash with
+        the session (an IPv4 address or IPv6 /64 represented by a pseudonymous
+        hash, rather than a raw IP address in the moderation database).
+        Moderators can block that network. Active bans retain the hash,
+        moderator Discord ID, and creation time until a moderator removes the
+        ban, including after conversation deletion or browser storage clearing.
+        A moderator’s profile deletion anonymizes their attribution without
+        removing the ban or pause setting. Session network bindings follow
+        normal guest cleanup, including after you delete a conversation, so a
+        ban remains possible until then. Shared networks may affect other
+        visitors. Privacy access and conversation deletion remain available
+        during bans and pauses. Contact{" "}
+        <a href="mailto:discord@tripsit.me">discord@tripsit.me</a> about a
+        block, or use the privacy contact below for data requests.
       </p>
 
       <h3 id="Security">Security incidents</h3>

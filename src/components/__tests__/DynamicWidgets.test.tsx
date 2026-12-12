@@ -1,4 +1,4 @@
-import { render, screen, act } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import dynamic from "next/dynamic";
 
@@ -16,7 +16,7 @@ jest.mock("@widgetbot/react-embed", () => ({
 test.each([
   "@/components/Particles",
   "@/components/DrugInfo",
-  "@/components/Webchat",
+  "@/components/WidgetBotChat",
   "@/components/calculators/LevelCalculator",
 ])("loads the browser-only dependency in %s", async (moduleName) => {
   jest.mocked(dynamic).mockClear();
@@ -37,23 +37,20 @@ test.each([
   }
 });
 
-test("selects the production WidgetBot server", async () => {
+test("selects the production WidgetBot server for the backup chat", async () => {
   jest.replaceProperty(process, "env", {
     ...process.env,
     NODE_ENV: "production",
   });
   try {
-    let Webchat: ComponentType = () => null;
-    jest.isolateModules(() => {
-      Webchat = jest.requireActual("@/components/Webchat").default;
-    });
     const widget = jest.fn(() => null);
     jest.mocked(dynamic).mockReturnValue(widget);
+    let BackupChat: ComponentType = () => null;
     jest.isolateModules(() => {
-      Webchat = jest.requireActual("@/components/Webchat").default;
+      BackupChat = jest.requireActual("@/components/WidgetBotChat").default;
     });
     await act(async () => {
-      render(<Webchat />);
+      render(<BackupChat />);
     });
     expect(widget).toHaveBeenCalledWith(
       expect.objectContaining({

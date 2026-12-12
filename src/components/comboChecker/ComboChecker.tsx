@@ -104,8 +104,8 @@ function ComboChecker({
           </p>
           <p>
             Notice incorrect combo data?{" "}
-            <a href={suggestChangeUrl()}>Suggest a correction</a> to our drug
-            team, with a source.
+            <Link href={suggestChangeUrl()}>Suggest a correction</Link> to our
+            drug team, with a source. No account needed.
           </p>
         </div>
       </main>

@@ -8,7 +8,7 @@ export default function PrivacyPage() {
       path="/tripbot/privacy"
       section={{ label: "TripBot", href: "/tripbot" }}
       description="What TripBot collects, how it uses and shares information, its retention and deletion limits, and how to contact TripSit about privacy."
-      updated="9 December 2026"
+      updated="11 December 2026"
     >
       <h2 id="TripSit's_Privacy_Policy">TripBot&apos;s Privacy Policy</h2>
       <p>
@@ -340,27 +340,38 @@ export default function PrivacyPage() {
 
       <h3 id="Guest_webchat">Guest webchat</h3>
       <p>
+        Private support and public chat have different audiences. If you choose
+        Join public chat, your browser connects to WidgetBot, a third-party
+        service that displays a public Discord channel. Other people can read
+        what you post. A generated name and avatar are kept for this tab. The
+        website does not forward your private messages, intake answers or chosen
+        name to WidgetBot. Closing the embed does not delete public posts.
+      </p>
+      <p>
         Guest webchat does not require a Discord account. Your chosen name,
         intake answers, and messages are shared with volunteers in a private
         Discord support thread; their replies are shown in your browser. Staff
         discussion threads are excluded. Discord stores the conversation.
         TripBot stores a hashed browser session, chosen name, ticket references,
-        and delivery IDs, and briefly caches messages in memory. The browser
-        remembers your name locally. Optional extra context is off by default:
-        enabling it lets the browser read and update a resettable count of
-        opted-in requests, and share that count and your local time with
-        helpers. Disabling the option or resetting the count clears it and stops
-        future saving and sharing; these are browser-reported context, not
-        verified user history. The saved name and local count have no automatic
-        expiry: they remain until you clear them or delete your conversation.
-        Shared snapshots remain with the conversation even after you reset the
-        count. Webchat offers access and deletion controls. Deleting your
-        conversation removes the support thread, your chosen name, delivery IDs
-        and your browser&apos;s access at once; the support team&apos;s own
-        notes about it, and the session&apos;s network record, are kept for
-        moderation until the ticket retention schedule removes them. Guest
-        metadata and support threads follow that schedule (six days in
-        production), subject to cleanup delays described above.
+        and delivery IDs, and briefly caches messages in memory. Your browser
+        only saves your chosen name for future requests if you ask it to. A
+        separate, optional choice shares your local time and the number of
+        opted-in requests on this browser with volunteers. This count is
+        browser-reported and can be reset. Both choices start off. Each saved
+        value expires 30 days after its last confirmed opt-in. Webchat removes
+        expired values the next time it opens or checks them. Resetting the
+        count stops future sharing until you opt in again. Forget saved details
+        clears these preferences, sound settings and the tab’s saved backup
+        identity. Anyone using the same browser session can reveal a hidden
+        conversation. Hiding or forgetting does not end access. Shared snapshots
+        remain with the conversation even after you reset the count. Webchat
+        offers access and deletion controls. Deleting your conversation removes
+        the support thread, your chosen name, delivery IDs and your
+        browser&apos;s access at once; the support team&apos;s own notes about
+        it, and the session&apos;s network record, are kept for moderation until
+        the ticket retention schedule removes them. Guest metadata and support
+        threads follow that schedule (six days in production), subject to
+        cleanup delays described above.
       </p>
 
       <p>

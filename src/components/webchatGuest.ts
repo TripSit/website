@@ -161,6 +161,15 @@ export function loadWebchatGuest({
 
 let current: WebchatGuest | undefined;
 
+export function forgetWebchatGuest() {
+  current = undefined;
+  try {
+    sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Still drop the in-memory identity if storage is blocked.
+  }
+}
+
 /**
  * This browser tab's guest. Browser only. Kept in memory too, so a re-render cannot change the
  * name (and reload the widget) when storage is blocked.

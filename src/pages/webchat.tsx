@@ -1,8 +1,11 @@
 import type { GetServerSideProps } from "next";
 import Head from "../components/Head";
 import PageShell from "../components/PageShell";
-import Webchat from "../components/Webchat";
-import WidgetBotChat from "../components/WidgetBotChat";
+import { useEffect } from "react";
+import Webchat, { forgetChatDetails } from "../components/Webchat";
+import { expireChatDetails } from "../components/webchatPrivacy";
+import WebchatBackup from "../components/WebchatBackup";
+import styles from "../components/webchat.module.css";
 import { fontVariables } from "../components/fonts";
 import { webchatMode, type WebchatMode } from "../utils/webchatMode.server";
 
@@ -18,13 +21,14 @@ export const getServerSideProps = (async () => ({
 })) satisfies GetServerSideProps<Props>;
 
 export default function WebchatPage({ mode = "tripbot" }: Props) {
+  useEffect(expireChatDetails, []);
   if (mode === "widgetbot") {
-    // The page as it was before TripBot's guest chat: the WidgetBot embed under the site header.
+    // This mode never starts a private chat session.
     return (
       <PageShell title={title} description={description} path="/webchat">
         <h1 className="sr-only">TripSit live chat</h1>
-        <div className="h-[calc(100vh-5rem)]">
-          <WidgetBotChat />
+        <div className={styles.shell}>
+          <WebchatBackup forget={forgetChatDetails} />
         </div>
       </PageShell>
     );

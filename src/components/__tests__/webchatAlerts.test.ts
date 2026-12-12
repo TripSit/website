@@ -216,3 +216,22 @@ test("remembers only that sounds were turned off", () => {
   expect(localStorage).toHaveLength(0);
   expect(readSoundOn()).toBe(true);
 });
+
+test("discreet mode stops active alerts and suppresses new chimes, flashes and counts", () => {
+  const alerts = new TabAlerts();
+  hidden = true;
+  focused = false;
+  alerts.messages([reply("1")], false);
+  alerts.attention(AT, false);
+  expect(document.title).toBe(ATTENTION_TITLE);
+  alerts.setQuiet(true);
+  alerts.messages([reply("1"), reply("2")], true);
+  alerts.attention("2026-12-11T22:01:00.000Z", true);
+  jest.advanceTimersByTime(3000);
+  expect(notes()).toBe(0);
+  expect(document.title).toBe("Live Chat - TripSit");
+  expect(icons()).toEqual(["/favicon.ico", "/assets/img/favicon.png"]);
+  alerts.setQuiet(false);
+  alerts.messages([reply("1"), reply("2")], true);
+  expect(notes()).toBe(0);
+});

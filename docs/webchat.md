@@ -42,7 +42,7 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
   thread nobody can reach. This needs the matching TripBot change: an older
   TripBot answers a visit without a cookie with 401, which the page shows as an
   expired session (“Start a new conversation” still works).
-- Refresh resumes the conversation using an HttpOnly cookie. Names do not recover
+- Refresh checks the HttpOnly session cookie. A returning visitor must choose **Resume conversation** before the page shows the thread. Names do not recover
   or authorize sessions. Clearing cookies loses access.
 - The page polls every five seconds with backoff, displaying the latest 100
   messages as escaped plain text. Images and GIFs that volunteers post show in
@@ -124,10 +124,13 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
 
 ## Backup chat
 
-When TripBot's chat can't help, the page connects the visitor to the WidgetBot
-embed of the public Discord channel instead (`src/components/WidgetBotChat.tsx`,
-loaded only when shown, with the generated guest name from `webchatGuest.ts`). It
-replaces this chat for the rest of the visit, with a line saying why:
+The website offers a public Discord channel through WidgetBot. Both fallback
+and WidgetBot-only mode show a disclosure before loading the embed. Only
+**Join public chat** mounts it. Consent lasts until the embed is closed or
+the page is left. The generated per-tab identity is separate from the private
+intake. No private answers or messages are copied. In normal mode **Retry
+private chat** checks the private session again without resending intake.
+The offer appears in the following cases.
 
 - TripBot can't be reached when the page loads: no answer within 8 seconds, a
   network error, a 5xx, 403, 404 or 429, or an answer that isn't JSON (such as a
@@ -149,8 +152,8 @@ says so.
 ## Switching back to WidgetBot
 
 If TripBot's chat goes wrong, set the website's `WEBCHAT_MODE=widgetbot` and
-restart the website container: `/webchat` is the old page again, only the
-WidgetBot embed under the site header and footer, and it never calls TripBot.
+restart the website container. The page offers the public chat choice
+under the site header. It never calls TripBot.
 Unset it (or set `tripbot`) and restart to bring TripBot's chat back. The page
 reads the variable on each request, so no rebuild is needed.
 
@@ -172,13 +175,13 @@ nothing is rebuilt.
 While it is set:
 
 - Nobody can start a TripBot conversation. Visitors who were in one see
-  WidgetBot instead, and replies in their support threads don't reach them.
+  the public chat choice, and replies in their support threads don't reach them.
   The threads stay in Discord, and a visitor's browser picks the conversation
   up again once the switch is undone, if their 6-day session hasn't run out.
 - TripBot itself keeps running. To also stop its guest chat API, set TripBot's
   `WEBCHAT_ENABLED=false` (TripBot reads its whole `.env`) and restart TripBot.
-  On its own, without `WEBCHAT_MODE`, that already sends every visitor to the
-  backup chat above, with a line saying the chat service isn't responding.
+  On its own, without `WEBCHAT_MODE`, that offers every visitor the
+  public chat choice above, with a line saying the chat service isn't responding.
 
 ## Checks
 
@@ -219,13 +222,20 @@ removes its temporary resources. On 2026-12-09 webhook posting succeeded in priv
 archived, and locked/archived threads; backend session authorization therefore
 enforces closure independently of Discord thread locking.
 
-The browser remembers only the server-confirmed display name in local storage
-for future requests. Conversation deletion clears that preference. Expired
-sessions offer an explicit new conversation with the name prefilled; the name
-never grants access to an old conversation. Storage restrictions do not prevent
-chat use. UAT ticket retention remains 15/30 minutes from creation.
+Name saving and sharing the local time and request count are independent,
+unchecked choices. A confirmed opt-in saves the corresponding value with a
+30-day expiry. Polls and resumes do not extend it. Expired and legacy values
+are discarded on the next visit or check. Blocked storage must allow chat.
+The count advances only for a confirmed opted-in request. Resetting it
+withdraws sharing without changing any earlier support thread.
 
-The browser also stores one integer request count. Only confirmed new submissions increment it; polls/resumes do not. Sharing the next request number and browser UTC offset with volunteers is unchecked by default. Privacy controls can reset the counter without ending the conversation. Deletion clears name and count; resetting alone does not erase prior Discord intake snapshots. No persistent browser identifier, location lookup, or cross-conversation server history is added. The count is best-effort and starts from this browser’s stored value.
+**Forget saved details** clears Webchat preferences and the per-tab backup
+identity. It leaves the session cookie and server records alone. **Hide
+conversation** conceals the thread until anyone using that session clicks
+Resume. This is visual privacy only. Discreet mode suppresses private chat
+chimes and tab alerts for this visit. Deletion keeps its own confirmation and
+clears local preferences on success. UAT ticket retention remains 15/30
+minutes from creation.
 
 Abuse protection uses a separate, server-side keyed network hash. Moderator-created bans survive clearing local
 storage or deleting a conversation and remain until manually removed. They are unrelated to the optional browser

@@ -155,37 +155,43 @@ export function staffToken(req: CookieRequest): string {
   return session.accessToken;
 }
 
-export async function tripbotRequest(
+const appealMessages: Record<number, string> = {
+  401: "Your staff session expired. Sign in again.",
+  403: "You do not have permission to review appeals.",
+  404: "Appeal or staff API not found.",
+  409: "This appeal changed or was already reviewed. Refresh the queue.",
+  429: "Too many requests. Please wait a minute.",
+};
+
+const teamMessages: Record<number, string> = {
+  401: "Your team session expired. Sign in again.",
+  403: "The team portal needs the Team TripSit role on Discord.",
+  404: "Team API not found.",
+  429: "Too many requests. Please wait a minute.",
+};
+
+async function botRequest(
   token: string,
   path: string,
-  init: RequestInit = {},
+  init: RequestInit,
+  messages: Record<number, string>,
 ) {
   let response: Response;
   try {
-    response = await fetch(
-      `${staffConfig().botUrl}/api/v2/appeals/staff${path}`,
-      {
-        ...init,
-        cache: "no-store",
-        redirect: "error",
-        signal: AbortSignal.timeout(10000),
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+    response = await fetch(`${staffConfig().botUrl}/api/v2${path}`, {
+      ...init,
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
       },
-    );
+    });
   } catch {
     throw new StaffError(503, "TripBot is unavailable. Please try again.");
   }
   if (!response.ok) {
-    const messages: Record<number, string> = {
-      401: "Your staff session expired. Sign in again.",
-      403: "You do not have permission to review appeals.",
-      404: "Appeal or staff API not found.",
-      409: "This appeal changed or was already reviewed. Refresh the queue.",
-      429: "Too many requests. Please wait a minute.",
-    };
     throw new StaffError(
       response.status >= 500 ? 503 : response.status,
       messages[response.status] ?? "TripBot could not complete the request.",
@@ -194,9 +200,42 @@ export async function tripbotRequest(
   return response.json();
 }
 
-export function newStaffLogin() {
+export function tripbotRequest(
+  token: string,
+  path: string,
+  init: RequestInit = {},
+) {
+  return botRequest(token, `/appeals/staff${path}`, init, appealMessages);
+}
+
+// TripBot checks the member's current Discord roles on every call.
+export function teamSession(token: string) {
+  return botRequest(token, "/team/session", {}, teamMessages);
+}
+
+// The staff areas one sign-in can return to. Each checks its own permission.
+export type StaffArea = "appeals" | "team";
+
+export const staffAreaPages: Record<StaffArea, string> = {
+  appeals: "/dashboard/appeals",
+  team: "/team",
+};
+
+export function staffArea(value: unknown): StaffArea {
+  return value === "team" ? "team" : "appeals";
+}
+
+// The area rides in front of the random part of the OAuth state, so a callback
+// knows where to send someone back to even when the login cookie has expired.
+export function stateArea(state: unknown): StaffArea {
+  return typeof state === "string" && state.startsWith("team.")
+    ? "team"
+    : "appeals";
+}
+
+export function newStaffLogin(area: StaffArea = "appeals") {
   const config = staffConfig();
-  const state = randomBytes(32).toString("base64url");
+  const state = `${area}.${randomBytes(32).toString("base64url")}`;
   const verifier = randomBytes(32).toString("base64url");
   const params = new URLSearchParams({
     client_id: config.clientId,
@@ -207,6 +246,8 @@ export function newStaffLogin() {
     code_challenge_method: "S256",
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
   });
+  // Team members sign in with Discord, so skip Keycloak's own login form.
+  if (area === "team") params.set("kc_idp_hint", "discord");
   return {
     state,
     verifier,

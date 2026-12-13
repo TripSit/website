@@ -4,21 +4,50 @@ import {
   clearStaffCookie,
   newStaffLogin,
   readStaffCookie,
+  staffArea,
+  staffAreaPages,
+  stateArea,
   staffConfig,
   StaffError,
   staffFailure,
+  teamSession,
   tripbotRequest,
   writeStaffCookie,
+  type StaffArea,
 } from "@/server/staff";
 
-const reviewPage = "/dashboard/appeals";
+const setCookie = "Set-Cookie";
 
-function startLogin(res: NextApiResponse) {
-  const login = newStaffLogin();
+// A team sign-in can return to the portal page it started from; nothing else.
+const teamPage = /^\/team(?:\/[a-z-]{1,40})?$/;
+
+function returnPage(area: StaffArea, page: unknown) {
+  return area === "team" && typeof page === "string" && teamPage.test(page)
+    ? page
+    : staffAreaPages[area];
+}
+
+// Each area asks TripBot for its own permission, live, before a session exists.
+async function hasAccess(area: StaffArea, accessToken: string) {
+  if (area === "team") {
+    const team = await teamSession(accessToken);
+    return team?.isTeamMember === true;
+  }
+  const staff = await tripbotRequest(accessToken, "/session");
+  return staff?.canManageAppeals === true;
+}
+
+function startLogin(req: NextApiRequest, res: NextApiResponse) {
+  const area = staffArea(req.query.to);
+  const login = newStaffLogin(area);
   writeStaffCookie(
     res,
     "login",
-    { state: login.state, verifier: login.verifier },
+    {
+      state: login.state,
+      verifier: login.verifier,
+      page: returnPage(area, req.query.page),
+    },
     600,
   );
   return res.redirect(302, login.url);
@@ -27,7 +56,7 @@ function startLogin(res: NextApiResponse) {
 function logout(req: NextApiRequest, res: NextApiResponse) {
   assertStaffOrigin(req);
   clearStaffCookie(res, "session");
-  return res.redirect(303, reviewPage);
+  return res.redirect(303, staffAreaPages[staffArea(req.query.to)]);
 }
 
 // The state and PKCE verifier saved by startLogin must match what Keycloak sent back.
@@ -46,7 +75,7 @@ function pendingVerifier(req: NextApiRequest) {
       "Staff sign-in expired or was cancelled. Start sign-in again.",
     );
   }
-  return { code, verifier: pending.verifier as string };
+  return { code, verifier: pending.verifier as string, page: pending.page };
 }
 
 async function exchangeCode(code: string, verifier: string) {
@@ -84,19 +113,20 @@ async function exchangeCode(code: string, verifier: string) {
 
 async function callback(req: NextApiRequest, res: NextApiResponse) {
   clearStaffCookie(res, "login");
-  const cleared = String(res.getHeader("Set-Cookie"));
-  const { code, verifier } = pendingVerifier(req);
+  const cleared = String(res.getHeader(setCookie));
+  const area = stateArea(req.query.state);
+  const { code, verifier, page } = pendingVerifier(req);
   const { accessToken, expiresIn } = await exchangeCode(code, verifier);
-  // Check live permission before a session exists, so a non-reviewer never holds one.
-  const staff = await tripbotRequest(accessToken, "/session");
-  if (staff?.canManageAppeals !== true)
-    throw new StaffError(403, "Staff appeal permission is required.");
+  // Check live permission before a session exists, so only someone with access
+  // to the area they signed in for ever holds one. Every page checks it again.
+  if (!(await hasAccess(area, accessToken)))
+    throw new StaffError(403, "Staff permission is required.");
   writeStaffCookie(res, "session", { accessToken }, Math.min(expiresIn, 3600));
-  res.setHeader("Set-Cookie", [cleared, String(res.getHeader("Set-Cookie"))]);
-  return res.redirect(303, reviewPage);
+  res.setHeader(setCookie, [cleared, String(res.getHeader(setCookie))]);
+  return res.redirect(303, returnPage(area, page));
 }
 
-// The review page reads this to explain why sign-in did not finish.
+// The area's page reads this to explain why sign-in did not finish.
 function signinOutcome(error: unknown) {
   if (!(error instanceof StaffError)) return "unavailable";
   if (error.status === 403) return "denied";
@@ -115,7 +145,7 @@ function run(req: NextApiRequest, res: NextApiResponse) {
     res.setHeader("Allow", "GET");
     return res.status(405).end();
   }
-  if (action === "login") return startLogin(res);
+  if (action === "login") return startLogin(req, res);
   if (action === "callback") return callback(req, res);
   return res.status(404).end();
 }
@@ -130,7 +160,8 @@ export default async function handler(
     return await run(req, res);
   } catch (error) {
     if (req.query.action === "callback") {
-      return res.redirect(303, `${reviewPage}?signin=${signinOutcome(error)}`);
+      const page = staffAreaPages[stateArea(req.query.state)];
+      return res.redirect(303, `${page}?signin=${signinOutcome(error)}`);
     }
     return staffFailure(res, error);
   }

@@ -26,6 +26,11 @@ const nextConfig = {
   // .next/standalone, so the production Docker image can run `node server.js`
   // without needing the full node_modules tree (or a second `npm ci`) copied in.
   output: "standalone",
+  // The team portal reads its documents per request, after checking the
+  // member's team role, so the files must be in the server build.
+  outputFileTracingIncludes: {
+    "/team/*": ["./src/content/team/**/*"],
+  },
   turbopack: { root: __dirname },
   // Don't advertise the framework in an x-powered-by header.
   poweredByHeader: false,

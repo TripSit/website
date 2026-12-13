@@ -37,7 +37,7 @@ export default function TeamPadPage({ access, name, pad }: Readonly<Props>) {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <form method="get" action={page} className="flex items-end gap-2">
           <label className="flex flex-col gap-1 text-sm text-mute">
-            Open a pad by name
+            <span>Open a pad by name</span>
             <input
               name="name"
               defaultValue={pad}

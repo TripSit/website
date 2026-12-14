@@ -267,6 +267,30 @@ test("explains automatic profiles, staff tools, and posts that mention members",
   );
 });
 
+test("describes what team mediation stores, who can see it and how long it is kept", () => {
+  render(<PrivacyPage />);
+  const article = screen.getByRole("article");
+  expect(
+    within(article).getByRole("heading", { level: 3, name: "Team mediation" }),
+  ).toBeVisible();
+  expect(article).toHaveTextContent(
+    /does not analyze, score, classify, or moderate anything written in mediation, sends none of it to outside services or AI/,
+  );
+  expect(article).toHaveTextContent(
+    /visible only to them and the case's mediators, in private Discord channels/,
+  );
+  expect(article).toHaveTextContent(
+    /Message links are stored but never opened by TripBot/,
+  );
+  expect(article).toHaveTextContent(/until a mediator invites them/);
+  expect(article).toHaveTextContent(
+    /One year after a case closes, TripBot deletes its content and its Discord channels/,
+  );
+  expect(article).toHaveTextContent(
+    /your own team mediation statements, evidence, answers and private mediation channels/,
+  );
+});
+
 test("matches the deletion scope and current-ban rules to TripBot", () => {
   render(<PrivacyPage />);
   const article = screen.getByRole("article");

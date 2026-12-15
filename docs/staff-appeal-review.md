@@ -3,6 +3,8 @@
 The staff area is served at `/dashboard/appeals` (`/dashboard` redirects there).
 It adapts Warden's appeal cards and decision workflow to this site's Pages Router
 and TripSit styling. The public `/appeal` login and submission flow are unchanged.
+The team portal (`/team`) shares this sign-in, with its own role check; see
+[team-portal.md](team-portal.md).
 
 ## Configuration
 

@@ -1,5 +1,8 @@
 /** @jest-environment node */
-import { getLoginUrl, getPostLogoutUrl } from "../keycloak";
+import {
+  getAuthorizationUrl as getLoginUrl,
+  getPostLogoutUrl,
+} from "../keycloak";
 
 afterEach(() => jest.restoreAllMocks());
 

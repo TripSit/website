@@ -6,6 +6,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 import AppealPage from "@/pages/appeal";
+import { checkTeamAccess } from "@/utils/team";
+
+const replace = jest.fn().mockResolvedValue(true);
+jest.mock("next/router", () => ({ useRouter: () => ({ replace }) }));
+jest.mock("@/utils/team", () => ({ checkTeamAccess: jest.fn() }));
 
 test.each([
   ["server", "An error occurred while submitting your appeal"],
@@ -58,7 +63,7 @@ test("renders appeal status when optional details are absent", async () => {
 test("keeps the session when checking ban status fails", async () => {
   const access = validToken();
   sessionStorage.setItem("kc_token", access);
-  window.history.replaceState({}, "", "/appeal?code=stale");
+  window.history.replaceState({}, "", "/appeal?stale=true");
   fetchMock.mockResolvedValueOnce(reply({}, false));
   render(<AppealPage />);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
@@ -130,10 +135,38 @@ jest.mock("@/components/Header", () => () => null);
 jest.mock("@/components/Footer", () => () => null);
 jest.mock("@/utils/keycloak", () => ({
   getLoginUrl: () => "https://auth.example.test/login",
+  consumeLoginProof: () => "test-verifier",
 }));
 
 const fetchMock = jest.fn();
 const originalFetch = global.fetch;
+
+test("takes TeamTripSit members to /team after login without checking bans", async () => {
+  window.history.replaceState({}, "", "/appeal?code=team&state=state");
+  jest.mocked(checkTeamAccess).mockResolvedValue(true);
+  const access = validToken();
+  fetchMock.mockResolvedValueOnce(reply({ access_token: access }));
+  render(<AppealPage />);
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/team"));
+  expect(checkTeamAccess).toHaveBeenCalledWith(access);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+test("keeps appeals available when the Discord role check fails", async () => {
+  window.history.replaceState({}, "", "/appeal?code=ordinary&state=state");
+  jest
+    .mocked(checkTeamAccess)
+    .mockRejectedValue(new Error("Discord unavailable"));
+  fetchMock
+    .mockResolvedValueOnce(reply({ access_token: validToken() }))
+    .mockResolvedValueOnce(reply({ banned: false }))
+    .mockResolvedValueOnce(reply({}));
+  render(<AppealPage />);
+  expect(
+    await screen.findByRole("heading", { name: "Not Banned" }),
+  ).toBeVisible();
+  expect(replace).not.toHaveBeenCalled();
+});
 
 test("keeps a still-valid token without repeating the ban check on each interval", async () => {
   jest.useFakeTimers();
@@ -250,6 +283,8 @@ const appeal = (status: string, age: number) => ({
 
 beforeEach(() => {
   fetchMock.mockReset();
+  replace.mockClear();
+  jest.mocked(checkTeamAccess).mockReset().mockResolvedValue(false);
   global.fetch = fetchMock;
 });
 
@@ -467,7 +502,7 @@ test("exchanges an authorization code and uses the resulting session", async () 
     "/api/v2/keycloak/token",
     expect.objectContaining({
       method: "POST",
-      body: JSON.stringify({ code: "example" }),
+      body: JSON.stringify({ code: "example", code_verifier: "test-verifier" }),
     }),
   );
   expect(fetchMock).toHaveBeenNthCalledWith(

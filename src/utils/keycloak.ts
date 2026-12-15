@@ -41,7 +41,7 @@ function getClientId(): string {
   return clientId;
 }
 
-export function getLoginUrl(): string {
+export function getAuthorizationUrl(): string {
   const config = getKeycloakConfig();
   const params = new URLSearchParams({
     client_id: getClientId(),
@@ -51,6 +51,52 @@ export function getLoginUrl(): string {
     scope: "openid profile email",
   });
   return `${config.url}/realms/${config.realm}/protocol/openid-connect/auth?${params.toString()}`;
+}
+
+export function getLoginUrl(): string {
+  return "/login";
+}
+
+function base64url(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replaceAll("=", "");
+}
+
+export async function prepareLoginUrl(): Promise<string> {
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const state = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64url(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+    ),
+  );
+  const url = new URL(getAuthorizationUrl());
+  url.searchParams.set("state", state);
+  url.searchParams.set("code_challenge_method", "S256");
+  url.searchParams.set("code_challenge", challenge);
+  sessionStorage.setItem(
+    "kc_login",
+    JSON.stringify({ verifier, state, expires: Date.now() + 600000 }),
+  );
+  return url.toString();
+}
+
+export function consumeLoginProof(state: string | null): string {
+  const saved = sessionStorage.getItem("kc_login");
+  sessionStorage.removeItem("kc_login");
+  const pending = saved ? JSON.parse(saved) : null;
+  if (
+    !state ||
+    pending?.state !== state ||
+    typeof pending.verifier !== "string" ||
+    typeof pending.expires !== "number" ||
+    pending.expires <= Date.now()
+  ) {
+    throw new Error("Sign-in expired. Start sign-in again.");
+  }
+  return pending.verifier;
 }
 
 export function getPostLogoutUrl(): string {

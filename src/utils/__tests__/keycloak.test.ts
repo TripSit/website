@@ -1,4 +1,7 @@
-import { getLoginUrl, getPostLogoutUrl } from "../keycloak";
+import {
+  getAuthorizationUrl as getLoginUrl,
+  getPostLogoutUrl,
+} from "../keycloak";
 
 // NODE_ENV is typed read-only; tests need to switch it.
 const env = process.env as Record<string, string | undefined>;

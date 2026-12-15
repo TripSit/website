@@ -3,8 +3,10 @@ import Head from "../components/Head";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import AppealForm from "../components/AppealForm";
-import { getLoginUrl } from "../utils/keycloak";
+import { consumeLoginProof, getLoginUrl } from "../utils/keycloak";
 import { decodeJwtPayload } from "../utils/jwt";
+import { checkTeamAccess } from "../utils/team";
+import { useRouter } from "next/router";
 
 interface Appeal {
   status: string;
@@ -47,6 +49,8 @@ const AppealHead = () => (
 );
 
 const AppealPage: React.FC = () => {
+  const router = useRouter();
+  const codeExchangeStarted = useRef(false);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [banStatus, setBanStatus] = useState<BanStatus>("unknown");
@@ -150,11 +154,16 @@ const AppealPage: React.FC = () => {
   }
 
   async function exchangeCodeForToken(code: string) {
+    if (codeExchangeStarted.current) return;
+    codeExchangeStarted.current = true;
     try {
+      const verifier = consumeLoginProof(
+        new URLSearchParams(window.location.search).get("state"),
+      );
       const res = await fetch("/api/v2/keycloak/token", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code, code_verifier: verifier }),
       });
       const data = res.ok ? await res.json() : {};
       if (data.access_token) {
@@ -171,6 +180,14 @@ const AppealPage: React.FC = () => {
 
         // Dispatch event for ProfileButton
         window.dispatchEvent(new Event("tokensUpdated"));
+        try {
+          if (await checkTeamAccess(data.access_token)) {
+            await router.replace("/team");
+            return;
+          }
+        } catch {
+          // A role-service failure must not prevent someone from appealing a ban.
+        }
         void checkBan();
       } else {
         setLoginFailed(true);
@@ -179,8 +196,10 @@ const AppealPage: React.FC = () => {
       setLoginFailed(true);
     } finally {
       // A code works only once, so remove it from the URL whether or not the login worked.
-      document.title = "Ban Appeal - TripSit";
-      window.history.replaceState({}, "", window.location.pathname);
+      if (window.location.pathname === "/appeal") {
+        document.title = "Ban Appeal - TripSit";
+        window.history.replaceState({}, "", window.location.pathname);
+      }
       setLoading(false);
     }
   }
@@ -398,6 +417,11 @@ const AppealPage: React.FC = () => {
   // Check if we already have a token in session storage, also handle refreshing tokens.
   useEffect(() => {
     const checkToken = async () => {
+      const code = new URLSearchParams(window.location.search).get("code");
+      if (code) {
+        logInWithCode(code);
+        return;
+      }
       const validToken = await refreshTokenIfNeeded();
       if (validToken) {
         // Ensure token state is set BEFORE any other operations
@@ -409,16 +433,7 @@ const AppealPage: React.FC = () => {
           window.history.replaceState({}, "", window.location.pathname);
         }
       } else {
-        // Look for auth code for fresh login
-        const params = new URLSearchParams(window.location.search);
-        const code = params.get("code");
-        if (code) {
-          // exchangeCodeForToken handles both setToken and setLoading
-          logInWithCode(code);
-        } else {
-          // Only set loading to false if there's truly no token and no code
-          setLoading(false);
-        }
+        setLoading(false);
       }
     };
 

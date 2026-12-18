@@ -27,3 +27,11 @@ Docker targets, and deployment settings. Repository-specific integrations (such 
 and bounty workflows) may remain separate. Document intentional differences and validate both repos.
 If the sibling repository is unavailable or cannot be edited, report the missing matching change
 explicitly instead of claiming CI/CD parity.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

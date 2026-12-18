@@ -151,6 +151,24 @@ try {
         "nextjs-portal { display: none !important; } [data-combo-chart] { zoom: 1 !important; }",
     });
     await page.evaluate(async () => {
+      // The logo's srcset is sized for screens, so at deviceScaleFactor 1 the
+      // poster gets a 384px logo that prints soft. Without a srcset the browser
+      // loads next/image's src, which is its largest variant.
+      await Promise.all(
+        Array.from(
+          document.querySelectorAll("[data-combo-chart] img[srcset]"),
+          (image) =>
+            new Promise((resolve, reject) => {
+              image.addEventListener("load", resolve, { once: true });
+              image.addEventListener(
+                "error",
+                () => reject(new Error(`Could not load ${image.src}`)),
+                { once: true },
+              );
+              image.removeAttribute("srcset");
+            }),
+        ),
+      );
       await document.fonts.ready;
       await Promise.all(
         Array.from(document.images).map((image) => image.decode()),
@@ -193,9 +211,28 @@ try {
     const pngPath = path.join(staging, `${basename}.png`);
     const pdfPath = path.join(staging, `${basename}.pdf`);
     await poster.screenshot({ path: pngPath });
+    // Links stay clickable in the PDF, so point the poster's own (the logo, each cell's pair
+    // page) at the public site, the origin of the page's canonical link, not this server.
+    await poster.evaluate((element) => {
+      const canonical = document.querySelector('link[rel="canonical"]')?.href;
+      if (!canonical) throw new Error("The chart page has no canonical link.");
+      const { origin } = new URL(canonical);
+      for (const link of element.querySelectorAll("a[href]")) {
+        const url = new URL(link.href);
+        if (url.origin === location.origin)
+          link.href = `${origin}${url.pathname}${url.search}${url.hash}`;
+      }
+    });
+    // Chrome rounds the PDF page size up (3898px is 2923.5pt, the page 2923.92pt), so what is
+    // behind the poster shows in a sliver past its right edge: the page's white print
+    // background over the site theme's colour (headless Chrome reports light). Paint the
+    // poster's ancestors with its background so the sliver matches the poster.
+    const background = await poster.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
     // Print only the poster at its measured size. No first-page filter can hide overflow.
     await page.addStyleTag({
-      content: `@media print { html, body, #__next { margin: 0 !important; padding: 0 !important; } [data-combo-chart] { width: ${info.width}px !important; } }`,
+      content: `@media print { html, body, #__next { margin: 0 !important; padding: 0 !important; } :has([data-combo-chart]) { background: ${background} !important; } [data-combo-chart] { width: ${info.width}px !important; } }`,
     });
     await page.pdf({
       path: pdfPath,

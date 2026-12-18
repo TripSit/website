@@ -26,7 +26,6 @@ export default function ComboPage({
         image="/assets/img/comboChart.png"
         imageAlt="TripSit's drug combination chart"
       />
-      {/* ComboChecker loads Poppins with next/font; Futura/Letter Gothic are self-hosted via the CSS module. */}
       <ComboChecker nicknames={nicknames} />
     </>
   );

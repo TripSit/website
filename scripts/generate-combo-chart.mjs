@@ -211,6 +211,18 @@ try {
     const pngPath = path.join(staging, `${basename}.png`);
     const pdfPath = path.join(staging, `${basename}.pdf`);
     await poster.screenshot({ path: pngPath });
+    // Links stay clickable in the PDF, so point the poster's own (the logo, each cell's pair
+    // page) at the public site, the origin of the page's canonical link, not this server.
+    await poster.evaluate((element) => {
+      const canonical = document.querySelector('link[rel="canonical"]')?.href;
+      if (!canonical) throw new Error("The chart page has no canonical link.");
+      const { origin } = new URL(canonical);
+      for (const link of element.querySelectorAll("a[href]")) {
+        const url = new URL(link.href);
+        if (url.origin === location.origin)
+          link.href = `${origin}${url.pathname}${url.search}${url.hash}`;
+      }
+    });
     // Chrome rounds the PDF page size up (3898px is 2923.5pt, the page 2923.92pt), so what is
     // behind the poster shows in a sliver past its right edge: the page's white print
     // background over the site theme's colour (headless Chrome reports light). Paint the

@@ -290,7 +290,8 @@ export default function ComboChart({
         >
           <header className={styles.heading}>
             <Link href="/" aria-label="TripSit home">
-              {/* .logo is 320px wide. */}
+              {/* .logo is 320px wide. scripts/generate-combo-chart.mjs swaps
+                  in the largest variant for the downloads. */}
               <Image
                 src={logo}
                 alt="TripSit"

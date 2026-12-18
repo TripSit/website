@@ -211,9 +211,16 @@ try {
     const pngPath = path.join(staging, `${basename}.png`);
     const pdfPath = path.join(staging, `${basename}.pdf`);
     await poster.screenshot({ path: pngPath });
+    // Chrome rounds the PDF page size up (3898px is 2923.5pt, the page 2923.92pt), so what is
+    // behind the poster shows in a sliver past its right edge: the page's white print
+    // background over the site theme's colour (headless Chrome reports light). Paint the
+    // poster's ancestors with its background so the sliver matches the poster.
+    const background = await poster.evaluate(
+      (element) => getComputedStyle(element).backgroundColor,
+    );
     // Print only the poster at its measured size. No first-page filter can hide overflow.
     await page.addStyleTag({
-      content: `@media print { html, body, #__next { margin: 0 !important; padding: 0 !important; } [data-combo-chart] { width: ${info.width}px !important; } }`,
+      content: `@media print { html, body, #__next { margin: 0 !important; padding: 0 !important; } :has([data-combo-chart]) { background: ${background} !important; } [data-combo-chart] { width: ${info.width}px !important; } }`,
     });
     await page.pdf({
       path: pdfPath,

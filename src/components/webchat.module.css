@@ -735,6 +735,26 @@
   box-shadow: none;
 }
 
+/* Keep the hide action immediately available, including on narrow screens. */
+.privacyControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 20px;
+}
+.shell .privacyControls button {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+.shell .privacyControls button[aria-pressed="true"] {
+  border-color: var(--chat-accent);
+  color: var(--chat-accent);
+}
+.privacyControls p {
+  flex-basis: 100%;
+}
+
 /* Privacy, at the foot of the page */
 .privacy {
   margin-top: 28px;

@@ -13,11 +13,20 @@ import logo from "../../public/assets/img/logo.png";
 import logoLight from "../../public/assets/img/logo-light.png";
 import styles from "./webchat.module.css";
 import ThemeSwitch from "./ThemeSwitch";
-import WidgetBotChat from "./WidgetBotChat";
+import WebchatBackup from "./WebchatBackup";
+import { forgetWebchatGuest } from "./webchatGuest";
+import {
+  maxRequestCount,
+  readDisplayName,
+  readRequestCount,
+  rememberDisplayName,
+  rememberRequestCount,
+} from "./webchatPrivacy";
 import WebchatEmojiPicker from "./WebchatEmojiPicker";
 import WebchatPicture, { ChatMedia } from "./WebchatPicture";
 import WebchatResources from "./WebchatResources";
 import {
+  forgetAlertPreferences,
   readSoundOn,
   rememberSoundOn,
   replyChime,
@@ -62,44 +71,13 @@ class ChatError extends Error {
     super(message);
   }
 }
-const nameKey = "tripsit.webchat.displayName";
-function readDisplayName(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return window.localStorage.getItem(nameKey)?.slice(0, 32) ?? "";
-  } catch {
-    return "";
-  }
+export function forgetChatDetails() {
+  rememberDisplayName("");
+  rememberRequestCount(0);
+  forgetAlertPreferences();
+  forgetWebchatGuest();
 }
-function rememberDisplayName(name: string) {
-  try {
-    if (name) localStorage.setItem(nameKey, name);
-    else localStorage.removeItem(nameKey);
-  } catch {
-    /* Browser storage can be disabled; chat must still work. */
-  }
-}
-const countKey = "tripsit.webchat.requestCount";
-const maxRequestCount = 1000000;
-function readRequestCount(): number {
-  if (typeof window === "undefined") return 0;
-  try {
-    const count = Number(window.localStorage.getItem(countKey));
-    return Number.isSafeInteger(count) && count >= 0 && count <= maxRequestCount
-      ? count
-      : 0;
-  } catch {
-    return 0;
-  }
-}
-function rememberRequestCount(count: number) {
-  try {
-    if (count) localStorage.setItem(countKey, String(count));
-    else localStorage.removeItem(countKey);
-  } catch {
-    /* The count is best-effort and never needed for chat access. */
-  }
-}
+
 const base = "/api/v2/webchat";
 const active = new Set(["OPEN", "OWNED"]);
 const statusText: Record<string, string> = {
@@ -119,12 +97,9 @@ const cannotConnect = "Chat could not connect. Please try again.";
 const unconfirmed =
   "We couldn’t confirm your message arrived. Wait a few seconds, then press “Check delivery”. It won’t be sent twice.";
 const backupReason = {
-  outage:
-    "Our chat service isn’t responding right now, so you’re connected to our backup chat instead.",
-  unavailable:
-    "Our chat service can’t open new conversations right now, so you’re connected to our backup chat instead.",
-  chosen:
-    "You’re in our backup chat. Volunteers here can’t see your earlier conversation, so please tell them what’s going on.",
+  outage: "Our chat service isn’t responding right now.",
+  unavailable: "Our chat service can’t open new conversations right now.",
+  chosen: "Volunteers in public chat can’t see your earlier conversation.",
 };
 async function api<T>(
   path: string,
@@ -299,7 +274,7 @@ function EndedNotice({
     <div className={styles.callout}>
       <p>
         {expired
-          ? "This conversation is no longer available. You can start a new request using your saved name."
+          ? "This conversation is no longer available. You can start a new request."
           : "This conversation has ended. If you need help again, we’ll pick it back up here so the team can see what you talked about."}
       </p>
       <button type="button" disabled={busy} onClick={onRestart}>
@@ -415,8 +390,18 @@ function ChatHeader({
   );
 }
 
-// The backup chat, which replaces this one for the rest of the visit, with why the visitor is there.
-function BackupView({ reason }: Readonly<{ reason: string }>) {
+// Explain why public chat is offered before loading third-party content.
+function BackupView({
+  reason,
+  retry,
+  forget,
+  onJoin,
+}: Readonly<{
+  reason: string;
+  retry: () => void;
+  forget: () => void;
+  onJoin: () => void;
+}>) {
   return (
     <section className={styles.shell} aria-label="TripSit support chat">
       <ChatHeader
@@ -433,15 +418,13 @@ function BackupView({ reason }: Readonly<{ reason: string }>) {
       <p className={styles.hint}>
         <output>{reason}</output>
       </p>
-      <div className={styles.backup}>
-        <WidgetBotChat />
-      </div>
+      <WebchatBackup retry={retry} forget={forget} onJoin={onJoin} />
     </section>
   );
 }
 
 export default function Webchat() {
-  // Why the visitor is in the backup chat, once they are. It replaces this chat for the rest of the visit.
+  // Keep private requests paused while the public chat choice is visible.
   const [backup, setBackup] = useState<string | null>(null);
   const backupShown = useRef(false);
   const showBackup = useCallback((reason: string) => {
@@ -463,7 +446,26 @@ export default function Webchat() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState("");
-  const [displayName, setDisplayName] = useState(readDisplayName);
+  const [displayName, setDisplayName] = useState("");
+  const firstIntake = useRef(true);
+  const [saveName, setSaveName] = useState(false);
+  const saveOnConfirmation = useRef(false);
+  const [revealed, setRevealed] = useState(false);
+  const [discreet, setDiscreet] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  const privateContent =
+    chat !== null &&
+    ([
+      "OPEN",
+      "OWNED",
+      "RESOLVED",
+      "CLOSED",
+      "ARCHIVED",
+      "PREPARING",
+      "FAILED",
+    ].includes(chat.status) ||
+      Boolean(chat.intake || chat.messages.length));
+  const concealed = privateContent && !revealed;
   const [requestCount, setRequestCount] = useState(0);
   const [shareContext, setShareContext] = useState(false);
   const contextEnabled = useRef(false);
@@ -472,6 +474,7 @@ export default function Webchat() {
     text: string;
   } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const privacyRevision = useRef(0);
   const [sessionData, setSessionData] = useState<SessionData | null>(null);
   const [retry, setRetry] = useState(0);
   const deleted = useRef(false);
@@ -479,30 +482,43 @@ export default function Webchat() {
   const composer = useRef<HTMLTextAreaElement>(null);
   const nearBottom = useRef(true);
   const [soundOn, setSoundOn] = useState(readSoundOn);
-  const { noteMessages, noteAttention } = useTabAlerts(soundOn);
-  const acceptState = useCallback(
-    (state: ChatState) => {
-      if (!deleted.current) {
-        loaded.current = true;
-        // First, so a volunteer's request for attention and its message make one chime.
-        noteAttention(state.attentionAt);
-        noteMessages(state.messages);
-        // TripBot can't open a conversation right now; one already open keeps working.
-        if (state.status === "UNAVAILABLE") {
-          backupShown.current = true;
-          setBackup(backupReason.unavailable);
-        }
-        setChat(state);
-        setRequestCount(contextEnabled.current ? readRequestCount() : 0);
-        setConnected(true);
-        if (state.displayName) {
-          setDisplayName(state.displayName);
+  const { noteMessages, noteAttention } = useTabAlerts(
+    soundOn,
+    discreet || concealed || Boolean(backup),
+  );
+  useEffect(() => {
+    if (!chat || backup) return;
+    noteAttention(chat.attentionAt);
+    noteMessages(chat.messages);
+  }, [chat, backup, noteAttention, noteMessages]);
+  const acceptState = useCallback((state: ChatState) => {
+    if (!deleted.current) {
+      loaded.current = true;
+      // TripBot can't open a conversation right now; one already open keeps working.
+      if (state.status === "UNAVAILABLE") {
+        backupShown.current = true;
+        setBackup(backupReason.unavailable);
+      }
+      setChat(state);
+      setRequestCount(contextEnabled.current ? readRequestCount() : 0);
+      setConnected(true);
+      if (firstIntake.current && state.status === "NEW") {
+        firstIntake.current = false;
+        setDisplayName(readDisplayName());
+      }
+      if (
+        ["OPEN", "OWNED", "RESOLVED", "CLOSED", "ARCHIVED"].includes(
+          state.status,
+        )
+      ) {
+        setRetryIntake(null);
+        if (saveOnConfirmation.current && state.displayName) {
           rememberDisplayName(state.displayName);
+          saveOnConfirmation.current = false;
         }
       }
-    },
-    [noteAttention, noteMessages],
-  );
+    }
+  }, []);
 
   const streamConnected = useRef(false);
   const streamRevision = useRef(0);
@@ -555,6 +571,7 @@ export default function Webchat() {
   }, [acceptState, streamEligible, streamAttempt]);
 
   useEffect(() => {
+    if (backup) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     let delay = 5000;
@@ -638,12 +655,12 @@ export default function Webchat() {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", checkNow);
     };
-  }, [acceptState, retry, showBackup]);
+  }, [acceptState, retry, showBackup, backup]);
 
   useEffect(() => {
     if (nearBottom.current && log.current)
       log.current.scrollTop = log.current.scrollHeight;
-  }, [chat?.messages]);
+  }, [chat?.messages, concealed]);
 
   function chooseContext(enabled: boolean) {
     contextEnabled.current = enabled;
@@ -666,16 +683,16 @@ export default function Webchat() {
   async function requestHelp(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    setRevealed(true);
+    setCleared(false);
+    saveOnConfirmation.current = saveName;
     const data = new FormData(event.currentTarget);
     setRetryIntake({
       triage: formText(data, "triage"),
       intro: formText(data, "intro"),
     });
     const requestNumber = shareContext
-      ? Math.min(
-          Math.max(requestCount, readRequestCount()) + 1,
-          maxRequestCount,
-        )
+      ? Math.min(readRequestCount() + 1, maxRequestCount)
       : 0;
     setBusy(true);
     setError("");
@@ -786,7 +803,17 @@ export default function Webchat() {
     try {
       const state = await api<ChatState>("/session", "POST", { restart: true });
       haveSession.current = true;
-      if (!retrying) setRetryIntake(null);
+      if (!retrying) {
+        setRetryIntake(null);
+        setSaveName(false);
+        saveOnConfirmation.current = false;
+        if (state.status === "NEW") {
+          firstIntake.current = false;
+          const previous =
+            chat?.status === "EXPIRED" ? null : chat?.displayName;
+          setDisplayName(cleared ? "" : (previous ?? readDisplayName()));
+        }
+      }
       // An older TripBot can't restart a failed request.
       else if (state.status === "FAILED")
         setError(
@@ -812,10 +839,13 @@ export default function Webchat() {
   }
   async function showSessionData() {
     setError("");
+    const revision = ++privacyRevision.current;
     try {
-      setSessionData(await api<SessionData>("/privacy"));
+      const data = await api<SessionData>("/privacy");
+      if (revision === privacyRevision.current) setSessionData(data);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : cannotConnect);
+      if (revision === privacyRevision.current)
+        setError(failure instanceof Error ? failure.message : cannotConnect);
     }
   }
   // Deleting cleared the session cookie, so this only goes back to the form: as on a first visit, nothing is
@@ -829,6 +859,39 @@ export default function Webchat() {
     setError("");
     setChat({ status: "NEW", displayName: null, messages: [] });
     setRetry((value) => value + 1);
+  }
+  function forgetDetails() {
+    firstIntake.current = false;
+    privacyRevision.current += 1;
+    saveOnConfirmation.current = false;
+    setSaveName(false);
+    setDisplayName("");
+    setRetryIntake(null);
+    setSessionData(null);
+    contextEnabled.current = false;
+    setShareContext(false);
+    setRequestCount(0);
+    forgetChatDetails();
+    setSoundOn(true);
+    setCleared(true);
+  }
+  function retryPrivate() {
+    backupShown.current = false;
+    loaded.current = false;
+    pollFailures.current = 0;
+    leavePrivateView();
+    setBackup(null);
+    setUnreachable(false);
+    setError("");
+    setConnected(false);
+    setChat(null);
+    setRetry((value) => value + 1);
+  }
+  function leavePrivateView() {
+    privacyRevision.current += 1;
+    setRevealed(false);
+    setConfirmDelete(false);
+    setSessionData(null);
   }
   function toggleSound() {
     const on = !soundOn;
@@ -844,14 +907,9 @@ export default function Webchat() {
       if (remove) {
         await api("/session", "DELETE");
         deleted.current = true;
-        rememberDisplayName("");
-        setDisplayName("");
-        rememberRequestCount(0);
-        setRequestCount(0);
-        rememberSoundOn(true);
-        setSoundOn(true);
+        forgetDetails();
+        leavePrivateView();
         setChat({ status: "DELETED", displayName: null, messages: [] });
-        setSessionData(null);
       } else acceptState(await api<ChatState>("/resolve", "POST", {}));
       setDraft("");
       setPending(null);
@@ -874,7 +932,7 @@ export default function Webchat() {
     box.style.height = "auto";
     const height = box.scrollHeight + box.offsetHeight - box.clientHeight;
     if (box.scrollHeight > 0) box.style.height = `${String(height)}px`;
-  }, [draft, writable]);
+  }, [draft, writable, concealed]);
   const connectionText = connectionLabel(chat?.status, connected);
   const canSend = !busy && connected && Boolean(pending || draft.trim());
   let sendLabel = "Send message";
@@ -889,7 +947,76 @@ export default function Webchat() {
       Use the backup chat
     </button>
   );
-  if (backup) return <BackupView reason={backup} />;
+  if (backup)
+    return (
+      <BackupView
+        reason={backup}
+        retry={retryPrivate}
+        forget={forgetDetails}
+        onJoin={() => {
+          leavePrivateView();
+          setRetryIntake(null);
+          setDraft("");
+          setPending(null);
+        }}
+      />
+    );
+  const controls = (
+    <div
+      className={styles.privacyControls}
+      role="group"
+      aria-label="Privacy controls"
+    >
+      {privateContent && !concealed && (
+        <button
+          type="button"
+          className={styles.secondary}
+          onClick={leavePrivateView}
+        >
+          Hide conversation
+        </button>
+      )}
+      <button
+        type="button"
+        className={styles.secondary}
+        aria-pressed={discreet}
+        onClick={() => setDiscreet(!discreet)}
+      >
+        Discreet mode {discreet ? "on" : "off"}
+      </button>
+      <button
+        type="button"
+        className={styles.secondary}
+        onClick={forgetDetails}
+      >
+        Forget saved details
+      </button>
+      {cleared && (
+        <p className={styles.hint} aria-live="polite">
+          Webchat preferences reset. Your private session is separate.
+        </p>
+      )}
+    </div>
+  );
+  if (concealed)
+    return (
+      <section className={styles.shell} aria-label="TripSit support chat">
+        <ChatHeader
+          title="Conversation hidden"
+          intro="Only resume on a device you trust."
+        />
+        <div className={styles.notice}>
+          <p>
+            Anyone with this browser session can resume. Hiding the chat or
+            forgetting saved details does not end the session.
+          </p>
+          <button type="button" onClick={() => setRevealed(true)}>
+            Resume conversation
+          </button>
+        </div>
+        {controls}
+      </section>
+    );
   return (
     <section
       className={`${styles.shell} ${inConversation(chat) ? styles.inConversation : ""}`}
@@ -920,6 +1047,7 @@ export default function Webchat() {
           </p>
         )}
       </aside>
+      {controls}
       {error && (
         <div className={styles.error} role="alert">
           {error}
@@ -997,21 +1125,33 @@ export default function Webchat() {
                 value={displayName}
                 onChange={(event) => setDisplayName(event.target.value)}
                 aria-describedby="chat-name-help"
-                autoComplete="nickname"
+                autoComplete="off"
                 maxLength={32}
                 required
                 disabled={busy}
               />
               <p id="chat-name-help" className={styles.hint}>
-                This browser remembers your name for next time. You can change
-                it.
+                A nickname is fine. On a shared device, leave name saving off.
               </p>
+              <label className={styles.contextOption}>
+                <input
+                  type="checkbox"
+                  checked={saveName}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setSaveName(event.target.checked);
+                    if (!event.target.checked) rememberDisplayName("");
+                  }}
+                />
+                Remember my name for 30 days on this device
+              </label>
             </div>
             <div className={styles.field}>
               <label htmlFor="chat-triage">
                 What substance? How much taken? How long ago?
               </label>
               <input
+                autoComplete="off"
                 id="chat-triage"
                 name="triage"
                 defaultValue={retryIntake?.triage}
@@ -1028,6 +1168,7 @@ export default function Webchat() {
                 What’s going on? Give us the details!
               </label>
               <textarea
+                autoComplete="off"
                 id="chat-intro"
                 name="intro"
                 defaultValue={retryIntake?.intro}
@@ -1058,7 +1199,7 @@ export default function Webchat() {
               Share my local time and request count (optional)
             </label>
             <p id="chat-context-help" className={styles.hint}>
-              If you choose this, we save a resettable request count in this
+              If you choose this, we save a request count for 30 days in this
               browser and share it with volunteers along with your local time.
               You can get help without sharing.
             </p>
@@ -1095,11 +1236,14 @@ export default function Webchat() {
                   <button
                     className={`${styles.secondary} ${styles.sound}`}
                     type="button"
-                    aria-pressed={soundOn}
+                    disabled={discreet}
+                    aria-pressed={soundOn && !discreet}
                     title="Play a sound when a volunteer replies while you’re away, or asks if you’re still there"
                     onClick={toggleSound}
                   >
-                    <span aria-hidden="true">{soundOn ? "🔔" : "🔕"}</span>
+                    <span aria-hidden="true">
+                      {soundOn && !discreet ? "🔔" : "🔕"}
+                    </span>
                     <span className={styles.soundLabel}>Sound</span>
                   </button>
                   <button
@@ -1211,6 +1355,7 @@ export default function Webchat() {
                 </label>
                 <div className={styles.composeRow}>
                   <textarea
+                    autoComplete="off"
                     id="chat-message"
                     ref={composer}
                     rows={1}
@@ -1287,14 +1432,19 @@ export default function Webchat() {
             Your conversation is stored in Discord and removed on TripSit’s
             support-ticket schedule, normally six days. TripBot stores your
             chosen name and session details, with a brief message cache. Losing
-            or clearing your browser session removes your access. Your chosen
-            name is also saved in this browser for future requests; deleting
-            your conversation clears it. Deleting your conversation removes it
-            from Discord straight away; the support team’s own notes about it
-            are kept for moderation until the normal schedule removes them. The
-            saved name and optional request count have no automatic expiry.{" "}
-            <Link href="/tripbot/privacy#Guest_webchat">Privacy policy</Link>
-            {"."}
+            or clearing your browser session removes your access. Deleting your
+            conversation removes the Discord thread straight away. The support
+            team’s notes follow the normal moderation schedule.{" "}
+            <Link href="/tripbot/privacy#Guest_webchat">Privacy policy</Link>.
+          </p>
+          <p>
+            Name saving and sharing extra context are separate choices. Each
+            saved item expires 30 days after its last confirmed opt-in and is
+            cleared when you next open Webchat or use it. Forget saved details
+            clears Webchat preferences on this device. It does not end your
+            session or delete messages. Anyone using this browser can resume a
+            hidden conversation. Discreet mode silences private chat alerts and
+            uses a neutral tab title for this visit.
           </p>
           <p>
             {shareContext

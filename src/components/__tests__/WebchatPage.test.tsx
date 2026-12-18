@@ -9,6 +9,14 @@ import {
 import WebchatPage, { getServerSideProps } from "@/pages/webchat";
 import { webchatMode } from "@/utils/webchatMode.server";
 
+import { rememberDisplayName, rememberRequestCount } from "../webchatPrivacy";
+
+async function resumeConversation() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Resume conversation" }),
+  );
+}
+
 const fetchMock = jest.fn();
 const state = (status = "NEW", messages: object[] = []) => ({
   status,
@@ -22,6 +30,7 @@ const response = (body: object, status = 200) => ({
 });
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   fetchMock.mockReset();
   fetchMock.mockResolvedValue(response(state()));
   global.fetch = fetchMock;
@@ -110,6 +119,7 @@ test("resumes the thread and displays helper text safely", async () => {
     ),
   );
   render(<WebchatPage />);
+  await resumeConversation();
   expect(await screen.findByText("<img src=x onerror=alert(1)>")).toBeVisible();
   expect(screen.getByRole("log").querySelector("img")).toBeNull();
   expect(
@@ -122,6 +132,7 @@ describe("the Enter key", () => {
   async function typed(value: string) {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     render(<WebchatPage />);
+    await resumeConversation();
     const composer = await screen.findByLabelText("Your message");
     fireEvent.change(composer, { target: { value } });
     return composer;
@@ -165,6 +176,7 @@ describe("the Enter key", () => {
 test("retries uncertain sends with the same request ID", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   fireEvent.change(await screen.findByLabelText("Your message"), {
     target: { value: "Hello" },
   });
@@ -204,6 +216,7 @@ test.each([
   async (_case, body, status) => {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     render(<WebchatPage />);
+    await resumeConversation();
     fireEvent.change(await screen.findByLabelText("Your message"), {
       target: { value: "Hello" },
     });
@@ -219,6 +232,7 @@ test.each([
 test("asks the visitor to check delivery when TripBot doesn't answer a send", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   fireEvent.change(await screen.findByLabelText("Your message"), {
     target: { value: "Hello" },
   });
@@ -237,6 +251,7 @@ test("lets the visitor keep talking after a volunteer marks the chat resolved", 
     response({ ...state("RESOLVED"), writable: true }),
   );
   render(<WebchatPage />);
+  await resumeConversation();
   expect(
     await screen.findByRole("heading", {
       name: "A volunteer marked this resolved",
@@ -251,6 +266,7 @@ test("lets the visitor keep talking after a volunteer marks the chat resolved", 
 test("resolution disables the composer", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   await screen.findByLabelText("Your message");
   fetchMock.mockResolvedValueOnce(response(state("CLOSED")));
   fireEvent.click(screen.getByRole("button", { name: "I’m good now!" }));
@@ -260,6 +276,7 @@ test("resolution disables the composer", async () => {
 test("requires explicit confirmation before deleting a conversation", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   await screen.findByLabelText("Your message");
   fireEvent.click(screen.getByText("Privacy and your conversation"));
   fireEvent.click(
@@ -276,6 +293,7 @@ test("requires explicit confirmation before deleting a conversation", async () =
 test("lets the visitor turn alert sounds off, until they delete their conversation", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   const { unmount } = render(<WebchatPage />);
+  await resumeConversation();
   const sound = await screen.findByRole("button", { name: "Sound" });
   expect(sound).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(sound);
@@ -283,6 +301,7 @@ test("lets the visitor turn alert sounds off, until they delete their conversati
   expect(localStorage.getItem("tripsit.webchat.sound")).toBe("off");
   unmount();
   render(<WebchatPage />);
+  await resumeConversation();
   expect(await screen.findByRole("button", { name: "Sound" })).toHaveAttribute(
     "aria-pressed",
     "false",
@@ -299,10 +318,17 @@ test("lets the visitor turn alert sounds off, until they delete their conversati
 test("hides the sound button once the conversation has ended", async () => {
   fetchMock.mockResolvedValue(response(state("CLOSED")));
   render(<WebchatPage />);
+  await resumeConversation();
   await screen.findByRole("heading", { name: "Conversation ended" });
   expect(screen.queryByRole("button", { name: "Sound" })).toBeNull();
 });
-const backupEmbed = () => screen.findByTitle("Discord chat embed");
+async function backupEmbed() {
+  const join = await screen.findByRole("button", { name: "Join public chat" });
+  expect(screen.getByText(/public Discord channel/)).toBeVisible();
+  expect(screen.queryByTitle("Discord chat embed")).toBeNull();
+  fireEvent.click(join);
+  return screen.findByTitle("Discord chat embed");
+}
 const outage = /chat service isn’t responding/;
 test.each([
   ["is switched off", () => response({ error: "Not available yet." }, 503)],
@@ -318,22 +344,19 @@ test.each([
     }),
   ],
   ["has no such route", () => response({}, 404)],
-])(
-  "connects the visitor to the backup chat when TripBot %s",
-  async (_case, answer) => {
-    fetchMock.mockImplementation(answer);
-    render(<WebchatPage />);
-    expect(await backupEmbed()).toBeVisible();
-    expect(screen.getByRole("status")).toHaveTextContent(outage);
-    expect(screen.queryByRole("log")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("What should we call you?")).toBeNull();
-    // The backup chat replaces this one for the visit: no more checks are made.
-    const calls = fetchMock.mock.calls.length;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(fetchMock).toHaveBeenCalledTimes(calls);
-  },
-);
-test("connects the visitor to the backup chat when TripBot can't open a conversation", async () => {
+])("offers public chat with consent when TripBot %s", async (_case, answer) => {
+  fetchMock.mockImplementation(answer);
+  render(<WebchatPage />);
+  expect(await backupEmbed()).toBeVisible();
+  expect(screen.getByRole("status")).toHaveTextContent(outage);
+  expect(screen.queryByRole("log")).not.toBeInTheDocument();
+  expect(screen.queryByLabelText("What should we call you?")).toBeNull();
+  // The backup chat replaces this one for the visit: no more checks are made.
+  const calls = fetchMock.mock.calls.length;
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(fetchMock).toHaveBeenCalledTimes(calls);
+});
+test("offers public chat with consent when TripBot can't open a conversation", async () => {
   fetchMock.mockResolvedValue(response(state("UNAVAILABLE")));
   render(<WebchatPage />);
   expect(await backupEmbed()).toBeVisible();
@@ -392,6 +415,7 @@ test("picks a request whose answer was lost back up from its session", async () 
 test("doesn't create a second session after starting over", async () => {
   fetchMock.mockResolvedValue(response(state("CLOSED")));
   render(<WebchatPage />);
+  await resumeConversation();
   fetchMock.mockResolvedValue(response(state()));
   fireEvent.click(
     await screen.findByRole("button", { name: "I need help again" }),
@@ -425,6 +449,7 @@ test("explains a rejected request without leaving for the backup chat", async ()
 test("lets the visitor try a failed opening again without rewriting it, or use the backup chat", async () => {
   fetchMock.mockResolvedValue(response(state("FAILED")));
   const view = render(<WebchatPage />);
+  await resumeConversation();
   await screen.findByRole("heading", {
     name: "We couldn’t open your conversation",
   });
@@ -468,6 +493,7 @@ test("offers the backup chat when a conversation loses TripBot, and keeps trying
   try {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     render(<WebchatPage />);
+    await resumeConversation();
     await act(async () => {});
     expect(screen.getByLabelText("Your message")).toBeVisible();
     fetchMock.mockResolvedValue(response({ error: "Bad gateway" }, 502));
@@ -524,6 +550,7 @@ test("keeps safety, finish guidance and intake above the conversation on resume"
     }),
   );
   render(<WebchatPage />);
+  await resumeConversation();
   const log = await screen.findByRole("log");
   expect(
     screen.getByRole("complementary", { name: "Before we talk" }),
@@ -542,7 +569,7 @@ test("keeps safety, finish guidance and intake above the conversation on resume"
 });
 
 test("prefills a remembered name after an expired session is explicitly restarted", async () => {
-  localStorage.setItem("tripsit.webchat.displayName", "River");
+  rememberDisplayName("River");
   fetchMock.mockResolvedValue(response({}, 401));
   render(<WebchatPage />);
   await screen.findByRole("heading", { name: "Your session has expired" });
@@ -568,6 +595,7 @@ test("prefills a remembered name after an expired session is explicitly restarte
 test("shows what TripBot stores on the page, with a copy to download", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   await screen.findByLabelText("Your message");
   fireEvent.click(screen.getByText("Privacy and your conversation"));
   fetchMock.mockResolvedValueOnce(
@@ -594,6 +622,7 @@ test("shows what TripBot stores on the page, with a copy to download", async () 
 test("says what deleting a conversation keeps before the visitor confirms", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   await screen.findByLabelText("Your message");
   fireEvent.click(screen.getByText("Privacy and your conversation"));
   fireEvent.click(
@@ -603,10 +632,12 @@ test("says what deleting a conversation keeps before the visitor confirms", asyn
     screen.getByText(/support team keeps its own notes about the conversation/),
   ).toBeVisible();
 });
-test("remembers the server-confirmed name and forgets it on conversation deletion", async () => {
-  localStorage.setItem("tripsit.webchat.requestCount", "4");
+test("forgets previously saved details on conversation deletion", async () => {
+  rememberDisplayName("Ally");
+  rememberRequestCount(4);
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   await screen.findByLabelText("Your message");
   expect(localStorage.getItem("tripsit.webchat.displayName")).toBe("Ally");
   fireEvent.click(screen.getByText("Privacy and your conversation"));
@@ -622,6 +653,7 @@ test("remembers the server-confirmed name and forgets it on conversation deletio
 test("lets the visitor start again after deleting, without creating a session until they ask", async () => {
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   await screen.findByLabelText("Your message");
   fireEvent.click(screen.getByText("Privacy and your conversation"));
   fireEvent.click(
@@ -688,7 +720,7 @@ test("still opens intake when browser storage is disabled", async () => {
 });
 
 test("keeps the expired screen and saved name when restart fails", async () => {
-  localStorage.setItem("tripsit.webchat.displayName", "River");
+  rememberDisplayName("River");
   fetchMock.mockResolvedValue(response({}, 401));
   render(<WebchatPage />);
   await screen.findByRole("heading", { name: "Your session has expired" });
@@ -713,7 +745,7 @@ test("keeps the expired screen and saved name when restart fails", async () => {
 });
 
 test("counts confirmed requests locally and shares context only when selected", async () => {
-  localStorage.setItem("tripsit.webchat.requestCount", "3");
+  rememberRequestCount(3);
   const offset = jest
     .spyOn(Date.prototype, "getTimezoneOffset")
     .mockReturnValue(300);
@@ -755,9 +787,10 @@ test("counts confirmed requests locally and shares context only when selected", 
 });
 
 test("does not increment the browser counter when resuming an existing chat", async () => {
-  localStorage.setItem("tripsit.webchat.requestCount", "4");
+  rememberRequestCount(4);
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   await screen.findByRole("log");
   expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("4");
 });
@@ -875,6 +908,7 @@ test("receives live SSE state without an extra message poll, and closes the stre
   try {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     const view = render(<WebchatPage />);
+    await resumeConversation();
     await screen.findByLabelText("Your message");
     const calls = fetchMock.mock.calls.length;
     act(() =>
@@ -922,6 +956,7 @@ test("falls back to an authenticated state refresh when SSE disconnects", async 
   try {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     render(<WebchatPage />);
+    await resumeConversation();
     await screen.findByLabelText("Your message");
     fetchMock.mockResolvedValue(
       response({
@@ -969,6 +1004,7 @@ test("reopens a stream after a fatal connection error while polling remains avai
   try {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     const view = render(<WebchatPage />);
+    await resumeConversation();
     await act(async () => {});
     expect(opened).toHaveBeenCalledTimes(1);
     await act(async () => {
@@ -1007,6 +1043,7 @@ test("does not let an older in-flight poll replace a newer streamed reply", asyn
   try {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     const view = render(<WebchatPage />);
+    await resumeConversation();
     await act(async () => {});
     let finish: (value: object) => void = () => {};
     fetchMock.mockImplementationOnce(
@@ -1057,6 +1094,7 @@ test.each(["ARCHIVED", "CLOSED", "RESOLVED"])(
       }),
     );
     render(<WebchatPage />);
+    await resumeConversation();
     await screen.findByRole("button", { name: "I need help again" });
     expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
     fetchMock.mockResolvedValue(response(state()));
@@ -1084,6 +1122,7 @@ test("offers the shared theme switch without losing a drafted message", async ()
   document.documentElement.dataset.theme = "light";
   fetchMock.mockResolvedValue(response(state("OPEN")));
   render(<WebchatPage />);
+  await resumeConversation();
   const composer = await screen.findByLabelText("Your message");
   fireEvent.change(composer, { target: { value: "Still writing" } });
   fireEvent.click(screen.getByRole("button", { name: "Use the dark theme" }));
@@ -1097,7 +1136,7 @@ test("offers the shared theme switch without losing a drafted message", async ()
 
 test("does not read, save, or share optional context before opt-in", async () => {
   const key = "tripsit.webchat.requestCount";
-  localStorage.setItem(key, "7");
+  rememberRequestCount(7);
   const reads = jest.spyOn(Storage.prototype, "getItem");
   const writes = jest.spyOn(Storage.prototype, "setItem");
   const clock = jest.spyOn(Date.prototype, "getTimezoneOffset");
@@ -1138,7 +1177,7 @@ test("does not read, save, or share optional context before opt-in", async () =>
 });
 
 test("withdrawing optional context clears the saved count", async () => {
-  localStorage.setItem("tripsit.webchat.requestCount", "3");
+  rememberRequestCount(3);
   render(<WebchatPage />);
   await screen.findByLabelText("What should we call you?");
   const choice = screen.getByRole("checkbox", {
@@ -1173,6 +1212,7 @@ test("links volunteers' web addresses safely and dates older messages", async ()
     ),
   );
   render(<WebchatPage />);
+  await resumeConversation();
   const log = await screen.findByRole("log");
   const links = within(log).getAllByRole("link");
   expect(links).toHaveLength(1);
@@ -1220,6 +1260,7 @@ test("counts replies in the tab title while it is hidden, and checks at once on 
   try {
     fetchMock.mockResolvedValue(response(state("OPEN", [reply("1")])));
     render(<WebchatPage />);
+    await resumeConversation();
     await screen.findByText("Reply 1");
     hidden = true;
     act(() =>
@@ -1279,6 +1320,7 @@ test("flashes the tab when a volunteer asks for the visitor's attention while th
   try {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     render(<WebchatPage />);
+    await resumeConversation();
     await screen.findByLabelText("Your message");
     hidden = true;
     focus.mockReturnValue(false);
@@ -1321,6 +1363,7 @@ test("picks an ended conversation back up when the visitor needs help again", as
   };
   fetchMock.mockResolvedValue(response(state("CLOSED", [earlier])));
   render(<WebchatPage />);
+  await resumeConversation();
   expect(await screen.findByText(/we’ll pick it back up here/)).toBeVisible();
   fetchMock.mockResolvedValue(
     response({
@@ -1379,6 +1422,7 @@ describe("pictures volunteers share", () => {
       },
     ]);
     render(<WebchatPage />);
+    await resumeConversation();
     const picture = await screen.findByRole("img", {
       name: "Picture shared by a volunteer: calm.png",
     });
@@ -1409,6 +1453,7 @@ describe("pictures volunteers share", () => {
       },
     ]);
     render(<WebchatPage />);
+    await resumeConversation();
     fireEvent.error(await screen.findByRole("img", { name: /calm.png/ }));
     expect(
       await screen.findByText("This picture couldn’t be shown."),
@@ -1427,6 +1472,7 @@ describe("pictures volunteers share", () => {
       },
     ]);
     render(<WebchatPage />);
+    await resumeConversation();
     await screen.findByText("hello");
     expect(screen.getByRole("log").querySelector("img")).toBeNull();
   });
@@ -1439,6 +1485,7 @@ describe("only text can be sent", () => {
   ])("refuses a %s picture or file, saying why", async (_how, kind, field) => {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     render(<WebchatPage />);
+    await resumeConversation();
     const composer = await screen.findByLabelText("Your message");
     const fire = kind === "paste" ? fireEvent.paste : fireEvent.drop;
     expect(fire(composer, { [field]: { types: ["Files"] } })).toBe(false);
@@ -1449,6 +1496,7 @@ describe("only text can be sent", () => {
   test("still pastes text that comes with a picture", async () => {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     render(<WebchatPage />);
+    await resumeConversation();
     const composer = await screen.findByLabelText("Your message");
     expect(
       fireEvent.paste(composer, {
@@ -1463,6 +1511,7 @@ describe("emoji", () => {
   async function openPicker() {
     fetchMock.mockResolvedValue(response(state("OPEN")));
     render(<WebchatPage />);
+    await resumeConversation();
     const composer = await screen.findByLabelText("Your message");
     fireEvent.change(composer, { target: { value: "Thank you " } });
     fireEvent.click(screen.getByRole("button", { name: "Add an emoji" }));
@@ -1507,6 +1556,7 @@ describe("resources", () => {
   async function openResources(status = "NEW") {
     fetchMock.mockResolvedValue(response(state(status)));
     render(<WebchatPage />);
+    if (status !== "NEW") await resumeConversation();
     fireEvent.click(await screen.findByRole("button", { name: "Resources" }));
     return screen.getByRole("region", { name: "Things that might help" });
   }
@@ -1609,9 +1659,9 @@ describe("WEBCHAT_MODE, the way back to WidgetBot", () => {
       props: { mode: "widgetbot" },
     });
   });
-  test("shows only the old WidgetBot chat, and never asks TripBot", async () => {
+  test("asks before opening WidgetBot and never starts a private session", async () => {
     render(<WebchatPage mode="widgetbot" />);
-    expect(await screen.findByTitle("Discord chat embed")).toBeVisible();
+    expect(await backupEmbed()).toBeVisible();
     expect(
       screen.getByRole("heading", { name: "TripSit live chat" }),
     ).toBeInTheDocument();
@@ -1621,4 +1671,138 @@ describe("WEBCHAT_MODE, the way back to WidgetBot", () => {
     expect(screen.queryByLabelText("What should we call you?")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+test("removes expired and legacy details, leaving the site theme alone", async () => {
+  localStorage.setItem("tripsit.webchat.displayName", "Old name");
+  localStorage.setItem("tripsit.webchat.requestCount", "3");
+  localStorage.setItem(
+    "tripsit.webchat.requestCount.expires",
+    String(Date.now() - 1),
+  );
+  localStorage.setItem("theme", "light");
+  render(<WebchatPage />);
+  expect(await screen.findByLabelText("What should we call you?")).toHaveValue(
+    "",
+  );
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBeNull();
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
+  expect(localStorage.getItem("theme")).toBe("light");
+});
+test("saves the confirmed nickname for 30 days only by choice", async () => {
+  render(<WebchatPage />);
+  const opt = await screen.findByRole("checkbox", { name: /Remember my name/ });
+  expect(opt).not.toBeChecked();
+  fireEvent.click(opt);
+  const before = Date.now();
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValue(
+      response({ ...state("OPEN"), displayName: "Confirmed" }),
+    );
+  await submitIntake();
+  await screen.findByRole("log");
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBe("Confirmed");
+  const expires = Number(
+    localStorage.getItem("tripsit.webchat.displayName.expires"),
+  );
+  expect(expires).toBeGreaterThanOrEqual(before + 30 * 86400000);
+  expect(expires).toBeLessThanOrEqual(Date.now() + 30 * 86400000);
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
+});
+test("does not reveal an existing thread before resume, and keeps a hidden draft in memory", async () => {
+  fetchMock.mockResolvedValue(
+    response({
+      ...state("OPEN"),
+      intake: { triage: "Tea", intro: "Private intake" },
+    }),
+  );
+  render(<WebchatPage />);
+  await screen.findByRole("button", { name: "Resume conversation" });
+  expect(screen.queryByRole("log")).toBeNull();
+  expect(screen.queryByText("Private intake")).toBeNull();
+  expect(screen.queryByText(/Ally/)).toBeNull();
+  await resumeConversation();
+  const draft = screen.getByLabelText("Your message");
+  fireEvent.change(draft, { target: { value: "Unsent" } });
+  fireEvent.click(screen.getByRole("button", { name: "Hide conversation" }));
+  expect(screen.queryByDisplayValue("Unsent")).toBeNull();
+  expect(screen.queryByRole("log")).toBeNull();
+  await resumeConversation();
+  expect(screen.getByLabelText("Your message")).toHaveValue("Unsent");
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBeNull();
+});
+test("clearing details during a pending request cancels both storage choices", async () => {
+  localStorage.setItem("theme", "dark");
+  sessionStorage.setItem("tripsit:webchat-guest", "old");
+  sessionStorage.setItem("tripsit.webchat.attention", "old");
+  sessionStorage.setItem("other-session", "untouched");
+  render(<WebchatPage />);
+  fireEvent.click(
+    await screen.findByRole("checkbox", { name: /Remember my name/ }),
+  );
+  fireEvent.click(
+    screen.getByRole("checkbox", { name: /Share my local time/ }),
+  );
+  let finish: (value: object) => void = () => {};
+  const waiting = new Promise((resolve) => {
+    finish = resolve;
+  });
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockReturnValueOnce(waiting);
+  await submitIntake();
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  fireEvent.click(screen.getByRole("button", { name: "Forget saved details" }));
+  await act(async () => {
+    finish(response(state("OPEN")));
+  });
+  expect(await screen.findByRole("log")).toBeVisible();
+  expect(localStorage.getItem("tripsit.webchat.displayName")).toBeNull();
+  expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
+  expect(localStorage.getItem("theme")).toBe("dark");
+  expect(sessionStorage.getItem("other-session")).toBe("untouched");
+  expect(sessionStorage.getItem("tripsit:webchat-guest")).toBeNull();
+  expect(sessionStorage.getItem("tripsit.webchat.attention")).toBeNull();
+  expect(fetchMock.mock.calls.some((call) => call[1].method === "DELETE")).toBe(
+    false,
+  );
+});
+test("can retry private chat without opening public chat", async () => {
+  fetchMock.mockResolvedValueOnce(response(state("UNAVAILABLE")));
+  render(<WebchatPage />);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Retry private chat" }),
+  );
+  expect(
+    await screen.findByLabelText("What should we call you?"),
+  ).toBeVisible();
+  expect(screen.queryByTitle("Discord chat embed")).toBeNull();
+  expect(fetchMock.mock.calls.every((call) => call[1].method === "GET")).toBe(
+    true,
+  );
+});
+test("public chat requires fresh consent after leaving the page", async () => {
+  const first = render(<WebchatPage mode="widgetbot" />);
+  await backupEmbed();
+  first.unmount();
+  render(<WebchatPage mode="widgetbot" />);
+  expect(screen.queryByTitle("Discord chat embed")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: "Join public chat" }),
+  ).toBeVisible();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+test("discreet mode uses a neutral title and turns off sound without overriding the stored choice", async () => {
+  document.title = "Live Chat - TripSit";
+  fetchMock.mockResolvedValue(response(state("OPEN")));
+  render(<WebchatPage />);
+  await resumeConversation();
+  fireEvent.click(screen.getByRole("button", { name: "Discreet mode off" }));
+  expect(document.title).toBe("TripSit");
+  expect(screen.getByRole("button", { name: "Sound" })).toBeDisabled();
+  expect(localStorage.getItem("tripsit.webchat.sound")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Discreet mode on" }));
+  expect(document.title).toBe("Live Chat - TripSit");
+  expect(screen.getByRole("button", { name: "Sound" })).toBeEnabled();
 });

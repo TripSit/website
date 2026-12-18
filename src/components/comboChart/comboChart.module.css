@@ -224,8 +224,10 @@
 .matrix .diagonal {
   font-size: 17px;
 }
-/* Fills the cell, so anywhere on it opens the pair's page. */
-.cellLink {
+/* Fills the cell, so anywhere on it opens the pair's page. Scoped to .matrix so it
+   outranks `.poster a`, which underlines the footer's links and would underline
+   every symbol on the chart and in its downloads. */
+.matrix .cellLink {
   display: flex;
   align-items: center;
   justify-content: center;

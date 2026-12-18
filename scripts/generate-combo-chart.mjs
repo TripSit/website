@@ -151,6 +151,24 @@ try {
         "nextjs-portal { display: none !important; } [data-combo-chart] { zoom: 1 !important; }",
     });
     await page.evaluate(async () => {
+      // The logo's srcset is sized for screens, so at deviceScaleFactor 1 the
+      // poster gets a 384px logo that prints soft. Without a srcset the browser
+      // loads next/image's src, which is its largest variant.
+      await Promise.all(
+        Array.from(
+          document.querySelectorAll("[data-combo-chart] img[srcset]"),
+          (image) =>
+            new Promise((resolve, reject) => {
+              image.addEventListener("load", resolve, { once: true });
+              image.addEventListener(
+                "error",
+                () => reject(new Error(`Could not load ${image.src}`)),
+                { once: true },
+              );
+              image.removeAttribute("srcset");
+            }),
+        ),
+      );
       await document.fonts.ready;
       await Promise.all(
         Array.from(document.images).map((image) => image.decode()),

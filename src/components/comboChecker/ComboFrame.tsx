@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import logo from "../../../public/assets/img/logo.png";
-import { poppinsVariable } from "../fonts";
+import { comboFontVariables } from "../fonts";
 import { envOrDefault } from "../../utils/envOrDefault";
 import styles from "./comboChecker.module.css";
 
@@ -18,7 +18,7 @@ function ComboFrame({
   const domain = envOrDefault(process.env.NEXT_PUBLIC_DNS_DOMAIN, "tripsit.me");
   return (
     <div
-      className={`${styles.root} ${poppinsVariable}`}
+      className={`${styles.root} ${comboFontVariables}`}
       style={{ "--cc-accent": accent } as CSSProperties}
     >
       <nav className={styles.nav}>

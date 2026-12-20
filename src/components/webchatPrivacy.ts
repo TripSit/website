@@ -50,7 +50,7 @@ export function readDisplayName() {
   if (typeof window === "undefined" || !current(nameKey)) return "";
   try {
     const value = localStorage.getItem(nameKey);
-    if (value && value.trim() && value.length <= 32) return value;
+    if (value?.trim() && value.length <= 32) return value;
     forget(nameKey);
   } catch {
     return "";

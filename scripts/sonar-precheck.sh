@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Approximates the SonarScan quality gate locally. The Sonar server (Community Build) cannot analyze
-# a branch or PR before merge, so this lints the files changed against uat with the Sonar-relevant
-# ESLint rules promoted to errors. Run it before opening a PR: npm run sonar:precheck
+# Check selected Sonar rules on files changed against UAT before pushing.
+# The server-side quality gate remains authoritative. Run manually with npm run sonar:precheck.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -31,9 +30,18 @@ fi
 echo "sonar-precheck: linting $(echo "$FILES" | wc -l) changed file(s) against $BASE_REF"
 # shellcheck disable=SC2086
 npx eslint \
-  --rule '{"sonarjs/cognitive-complexity":["error",15],"sonarjs/no-duplicate-string":["error",{"threshold":3}],"sonarjs/no-nested-conditional":"error","@typescript-eslint/no-non-null-assertion":"error"}' \
+  --rule '{"sonarjs/cognitive-complexity":["error",15],"sonarjs/no-duplicate-string":["error",{"threshold":3}],"sonarjs/no-nested-conditional":"error","@typescript-eslint/no-non-null-assertion":"error","jsx-a11y/prefer-tag-over-role":"error","react/jsx-child-element-spacing":"error"}' \
   --quiet $FILES
 STATUS=$?
+
+TS_FILES=$(printf '%s\n' "$FILES" | grep -E '\.tsx?$' || true)
+if [ "$STATUS" -eq 0 ] && [ -n "$TS_FILES" ]; then
+  # The optional-chain rule needs TypeScript type information.
+  # shellcheck disable=SC2086
+  npx eslint --parser-options '{"projectService":true}' \
+    --rule '@typescript-eslint/prefer-optional-chain:error' --quiet $TS_FILES
+  STATUS=$?
+fi
 
 if [ $STATUS -ne 0 ]; then
   echo "" >&2

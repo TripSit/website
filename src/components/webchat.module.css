@@ -737,6 +737,9 @@
 
 /* Keep the hide action immediately available, including on narrow screens. */
 .privacyControls {
+  min-width: 0;
+  border: 0;
+  padding: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -992,11 +992,7 @@ export default function Webchat() {
       />
     );
   const controls = (
-    <div
-      className={styles.privacyControls}
-      role="group"
-      aria-label="Privacy controls"
-    >
+    <fieldset className={styles.privacyControls} aria-label="Privacy controls">
       {privateContent && !concealed && (
         <button
           type="button"
@@ -1026,7 +1022,7 @@ export default function Webchat() {
           Webchat preferences reset. Your private session is separate.
         </p>
       )}
-    </div>
+    </fieldset>
   );
   if (concealed)
     return (
@@ -1173,7 +1169,7 @@ export default function Webchat() {
                     if (!event.target.checked) rememberDisplayName("");
                   }}
                 />
-                Remember my name for 30 days on this device
+                <span>Remember my name for 30 days on this device</span>
               </label>
             </div>
             <div className={styles.field}>

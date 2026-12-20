@@ -62,6 +62,43 @@ type SessionData = {
   note: string;
   protection?: { networkRecorded: boolean; networkBanActive: boolean };
 };
+
+const privateStatuses = new Set([
+  "OPEN",
+  "OWNED",
+  "RESOLVED",
+  "CLOSED",
+  "ARCHIVED",
+  "PREPARING",
+  "FAILED",
+]);
+const confirmedStatuses = new Set([
+  "OPEN",
+  "OWNED",
+  "RESOLVED",
+  "CLOSED",
+  "ARCHIVED",
+]);
+
+function hasPrivateContent(chat: ChatState | null): boolean {
+  return Boolean(
+    chat &&
+    (privateStatuses.has(chat.status) || chat.intake || chat.messages.length),
+  );
+}
+
+function canStreamChat(chat: ChatState | null, backup: string | null): boolean {
+  return Boolean(chat && !backup && confirmedStatuses.has(chat.status));
+}
+
+function canSendMessage(
+  busy: boolean,
+  connected: boolean,
+  pending: boolean,
+  draft: string,
+): boolean {
+  return !busy && connected && (pending || Boolean(draft.trim()));
+}
 class ChatError extends Error {
   constructor(
     public status: number,
@@ -456,18 +493,7 @@ export default function Webchat() {
   const [revealed, setRevealed] = useState(false);
   const [discreet, setDiscreet] = useState(false);
   const [cleared, setCleared] = useState(false);
-  const privateContent =
-    chat !== null &&
-    ([
-      "OPEN",
-      "OWNED",
-      "RESOLVED",
-      "CLOSED",
-      "ARCHIVED",
-      "PREPARING",
-      "FAILED",
-    ].includes(chat.status) ||
-      Boolean(chat.intake || chat.messages.length));
+  const privateContent = hasPrivateContent(chat);
   const concealed = privateContent && !revealed;
   const [requestCount, setRequestCount] = useState(0);
   const [shareContext, setShareContext] = useState(false);
@@ -495,54 +521,42 @@ export default function Webchat() {
     noteMessages(chat.messages);
   }, [chat, backup, noteAttention, noteMessages]);
   const acceptState = useCallback((state: ChatState) => {
-    if (!deleted.current) {
-      loaded.current = true;
-      // TripBot can't open a conversation right now; one already open keeps working.
-      if (state.status === "UNAVAILABLE") {
-        backupShown.current = true;
-        setBackup(backupReason.unavailable);
+    if (deleted.current) return;
+    loaded.current = true;
+    // TripBot can't open a conversation right now; one already open keeps working.
+    if (state.status === "UNAVAILABLE") {
+      backupShown.current = true;
+      setBackup(backupReason.unavailable);
+    }
+    setChat(state);
+    if (["NEW", "EXPIRED", "DELETED"].includes(state.status)) {
+      setRevealed(false);
+    }
+    setRequestCount(contextEnabled.current ? readRequestCount() : 0);
+    setConnected(true);
+    if (firstIntake.current && state.status === "NEW") {
+      firstIntake.current = false;
+      setDisplayName(readDisplayName());
+    }
+    if (confirmedStatuses.has(state.status)) {
+      setRetryIntake(null);
+      if (saveOnConfirmation.current && state.displayName) {
+        rememberDisplayName(state.displayName);
       }
-      setChat(state);
-      if (["NEW", "EXPIRED", "DELETED"].includes(state.status)) {
-        setRevealed(false);
+      saveOnConfirmation.current = false;
+      if (contextEnabled.current && countOnConfirmation.current !== null) {
+        const count = Math.max(readRequestCount(), countOnConfirmation.current);
+        rememberRequestCount(count);
+        setRequestCount(count);
       }
-      setRequestCount(contextEnabled.current ? readRequestCount() : 0);
-      setConnected(true);
-      if (firstIntake.current && state.status === "NEW") {
-        firstIntake.current = false;
-        setDisplayName(readDisplayName());
-      }
-      if (
-        ["OPEN", "OWNED", "RESOLVED", "CLOSED", "ARCHIVED"].includes(
-          state.status,
-        )
-      ) {
-        setRetryIntake(null);
-        if (saveOnConfirmation.current && state.displayName) {
-          rememberDisplayName(state.displayName);
-        }
-        saveOnConfirmation.current = false;
-        if (contextEnabled.current && countOnConfirmation.current !== null) {
-          const count = Math.max(
-            readRequestCount(),
-            countOnConfirmation.current,
-          );
-          rememberRequestCount(count);
-          setRequestCount(count);
-        }
-        countOnConfirmation.current = null;
-      }
+      countOnConfirmation.current = null;
     }
   }, []);
 
   const streamConnected = useRef(false);
   const streamRevision = useRef(0);
   const [streamAttempt, setStreamAttempt] = useState(0);
-  const streamEligible = Boolean(
-    chat &&
-    !backup &&
-    ["OPEN", "OWNED", "CLOSED", "RESOLVED", "ARCHIVED"].includes(chat.status),
-  );
+  const streamEligible = canStreamChat(chat, backup);
   useEffect(() => {
     if (
       !streamEligible ||
@@ -950,7 +964,7 @@ export default function Webchat() {
     if (box.scrollHeight > 0) box.style.height = `${String(height)}px`;
   }, [draft, writable, concealed]);
   const connectionText = connectionLabel(chat?.status, connected);
-  const canSend = !busy && connected && Boolean(pending || draft.trim());
+  const canSend = canSendMessage(busy, connected, Boolean(pending), draft);
   let sendLabel = "Send message";
   if (pending) sendLabel = "Check delivery";
   if (busy) sendLabel = "Sending…";

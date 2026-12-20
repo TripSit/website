@@ -8,7 +8,7 @@ export default function PrivacyPage() {
       path="/tripbot/privacy"
       section={{ label: "TripBot", href: "/tripbot" }}
       description="What TripBot collects, how it uses and shares information, its retention and deletion limits, and how to contact TripSit about privacy."
-      updated="9 December 2026"
+      updated="20 December 2026"
     >
       <h2 id="TripSit's_Privacy_Policy">TripBot&apos;s Privacy Policy</h2>
       <p>
@@ -324,6 +324,16 @@ export default function PrivacyPage() {
         TripBot&apos;s database and hosting infrastructure can also be accessed
         by their operators with the relevant technical permissions. Messages
         relayed to IRC are visible to recipients there.
+      </p>
+
+      <h3 id="Website_team_login">Team sign-in on the TripSit website</h3>
+      <p>
+        After you sign in, TripBot checks your linked Discord account&apos;s
+        current TeamTripSit role in the TripSit server to direct team members to
+        the team area. The browser receives only a membership yes/no for this
+        redirect. This check does not save a role history or share data with
+        outside services. The team portal separately verifies current membership
+        before granting access to its pages.
       </p>
 
       <h3 id="Website_appeals">Ban appeals on the TripSit website</h3>

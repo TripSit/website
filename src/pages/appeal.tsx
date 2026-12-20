@@ -1,3 +1,5 @@
+import { useRouter } from "next/router";
+import { checkTeamAccess } from "@/utils/team";
 import React, { useEffect, useEffectEvent, useState, useRef } from "react";
 import Head from "../components/Head";
 import Header from "../components/Header";
@@ -164,6 +166,8 @@ const AppealHead = () => (
 );
 
 const AppealPage: React.FC = () => {
+  const router = useRouter();
+  const codeExchangeStarted = useRef(false);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [banStatus, setBanStatus] = useState<BanStatus>("unknown");
@@ -208,6 +212,8 @@ const AppealPage: React.FC = () => {
   }
 
   async function exchangeCodeForToken(code: string) {
+    if (codeExchangeStarted.current) return;
+    codeExchangeStarted.current = true;
     try {
       const params = new URLSearchParams(globalThis.location.search);
       const codeVerifier = consumeLoginState(params.get("state"));
@@ -235,6 +241,14 @@ const AppealPage: React.FC = () => {
 
         // Dispatch event for ProfileButton
         globalThis.dispatchEvent(new Event("tokensUpdated"));
+        try {
+          if (await checkTeamAccess(data.access_token)) {
+            await router.replace("/team");
+            return;
+          }
+        } catch {
+          // A role-service failure must not prevent someone from appealing a ban.
+        }
         void checkBan();
       } else {
         setLoginFailed(true);
@@ -243,8 +257,10 @@ const AppealPage: React.FC = () => {
       setLoginFailed(true);
     } finally {
       // A code works only once, so remove it from the URL whether or not the login worked.
-      document.title = "Ban Appeal - TripSit";
-      globalThis.history.replaceState({}, "", globalThis.location.pathname);
+      if (globalThis.location.pathname === "/appeal") {
+        document.title = "Ban Appeal - TripSit";
+        globalThis.history.replaceState({}, "", globalThis.location.pathname);
+      }
       setLoading(false);
     }
   }
@@ -456,6 +472,11 @@ const AppealPage: React.FC = () => {
   // Check if we already have a token in session storage, also handle refreshing tokens.
   useEffect(() => {
     const checkToken = async () => {
+      const code = new URLSearchParams(globalThis.location.search).get("code");
+      if (code) {
+        logInWithCode(code);
+        return;
+      }
       const validToken = await getValidAccessToken();
       if (validToken) {
         // Ensure token state is set BEFORE any other operations
@@ -467,16 +488,7 @@ const AppealPage: React.FC = () => {
           globalThis.history.replaceState({}, "", globalThis.location.pathname);
         }
       } else {
-        // Look for auth code for fresh login
-        const params = new URLSearchParams(globalThis.location.search);
-        const code = params.get("code");
-        if (code) {
-          // exchangeCodeForToken handles both setToken and setLoading
-          logInWithCode(code);
-        } else {
-          // Only set loading to false if there's truly no token and no code
-          setLoading(false);
-        }
+        setLoading(false);
       }
     };
 

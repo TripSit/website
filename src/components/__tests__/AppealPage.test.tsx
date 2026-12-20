@@ -6,6 +6,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import AppealPage from "@/pages/appeal";
+import { checkTeamAccess } from "@/utils/team";
+const replace = jest.fn().mockResolvedValue(true);
+jest.mock("next/router", () => ({ useRouter: () => ({ replace }) }));
+jest.mock("@/utils/team", () => ({ checkTeamAccess: jest.fn() }));
 import { alertColour } from "@/components/appealUi";
 import { consumeLoginState, getLoginUrl } from "@/utils/keycloak";
 
@@ -62,7 +66,7 @@ test("renders appeal status when optional details are absent", async () => {
 test("keeps the session when checking ban status fails", async () => {
   const access = validToken();
   sessionStorage.setItem("kc_token", access);
-  window.history.replaceState({}, "", "/appeal?code=stale");
+  window.history.replaceState({}, "", "/appeal?stale=true");
   fetchMock.mockResolvedValueOnce(reply({}, false));
   render(<AppealPage />);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
@@ -375,6 +379,8 @@ const appeal = (status: string, age: number) => ({
 
 beforeEach(() => {
   fetchMock.mockReset();
+  replace.mockClear();
+  jest.mocked(checkTeamAccess).mockReset().mockResolvedValue(false);
   jest.mocked(consumeLoginState).mockClear().mockReturnValue("v".repeat(43));
   jest.mocked(getLoginUrl).mockReset().mockResolvedValue("#login");
   global.fetch = fetchMock;
@@ -1104,4 +1110,30 @@ test("shows the loading spinner in the same box as the page that replaces it", a
     minHeight: spinner.style.minHeight,
   }).toEqual(loaded);
   expect(loaded).toEqual({ marginTop: "80px", minHeight: "80vh" });
+});
+
+test("takes TeamTripSit members to the existing portal after login", async () => {
+  window.history.replaceState({}, "", "/appeal?code=team&state=state");
+  const access = validToken();
+  jest.mocked(checkTeamAccess).mockResolvedValue(true);
+  fetchMock.mockResolvedValueOnce(reply({ access_token: access }));
+  render(<AppealPage />);
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/team"));
+  expect(checkTeamAccess).toHaveBeenCalledWith(access);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+test("keeps appeals available when Discord membership cannot be checked", async () => {
+  window.history.replaceState({}, "", "/appeal?code=ordinary&state=state");
+  jest
+    .mocked(checkTeamAccess)
+    .mockRejectedValue(new Error("Discord unavailable"));
+  fetchMock
+    .mockResolvedValueOnce(reply({ access_token: validToken() }))
+    .mockResolvedValueOnce(reply({ banned: false }))
+    .mockResolvedValueOnce(reply({ appeal: null }));
+  render(<AppealPage />);
+  expect(
+    await screen.findByRole("heading", { name: "Not Banned" }),
+  ).toBeVisible();
+  expect(replace).not.toHaveBeenCalled();
 });

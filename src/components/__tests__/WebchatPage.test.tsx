@@ -272,7 +272,9 @@ test("resolution disables the composer", async () => {
   await screen.findByLabelText("Your message");
   fetchMock.mockResolvedValueOnce(response(state("CLOSED")));
   fireEvent.click(screen.getByRole("button", { name: "I’m good now!" }));
-  await screen.findByRole("heading", { name: "Conversation ended" });
+  expect(
+    await screen.findByRole("heading", { name: "Conversation ended" }),
+  ).toBeVisible();
   expect(screen.queryByLabelText("Your message")).not.toBeInTheDocument();
 });
 test("requires explicit confirmation before deleting a conversation", async () => {

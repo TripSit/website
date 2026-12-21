@@ -1,7 +1,13 @@
 // Getting a visitor's attention when they've looked away from the chat: a volunteer pressing "Get their
 // attention" in Discord, or replying while the tab is hidden. Sounds are made with the Web Audio API, so there
 // is nothing to download, and browsers only allow them once the visitor has used the page.
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 const soundKey = "tripsit.webchat.sound";
 const attentionKey = "tripsit.webchat.attention";
@@ -108,6 +114,15 @@ export const attentionChime = () =>
 export const replyChime = () =>
   play([{ frequency: 880, start: 0, length: 0.4 }], 0.15);
 
+export function forgetAlertPreferences() {
+  rememberSoundOn(true);
+  try {
+    sessionStorage.removeItem(attentionKey);
+  } catch {
+    // Storage can be blocked.
+  }
+}
+
 function handledAttention(): string | null {
   try {
     return sessionStorage.getItem(attentionKey);
@@ -139,12 +154,18 @@ export class TabAlerts {
   private phase = 0;
   private lastChime = 0;
   private handled: string | null = null;
+  private quiet = false;
+
+  setQuiet(quiet: boolean) {
+    this.quiet = quiet;
+    if (quiet) this.stop();
+  }
 
   /** New volunteer replies while the tab is hidden: counted in the title, with a soft chime. */
   messages(messages: { id: string; guest: boolean }[], sound: boolean): void {
     const seen = this.known;
     this.known = new Set(messages.map((message) => message.id));
-    if (!seen || !document.hidden) return;
+    if (this.quiet || !seen || !document.hidden) return;
     const fresh = messages.filter(
       (message) => !message.guest && !seen.has(message.id),
     ).length;
@@ -163,6 +184,7 @@ export class TabAlerts {
     this.handled ??= handledAttention();
     if (!at || at === this.handled) return;
     this.handled = at;
+    if (this.quiet) return;
     rememberAttention(at);
     if (sound) {
       // The volunteer's message chimes as well; this one replaces it.
@@ -227,9 +249,18 @@ export class TabAlerts {
  * The webchat's tab alerts, with `sound` saying whether they may play a chime. Returns what to call with each
  * conversation update: its messages, and when a volunteer last asked for the visitor's attention.
  */
-export function useTabAlerts(sound: boolean) {
+export function useTabAlerts(sound: boolean, quiet = false) {
   const [alerts] = useState(() => new TabAlerts());
   const soundOn = useRef(sound);
+  useLayoutEffect(() => {
+    alerts.setQuiet(quiet);
+    if (!quiet) return;
+    const previous = document.title;
+    document.title = "TripSit";
+    return () => {
+      if (document.title === "TripSit") document.title = previous;
+    };
+  }, [alerts, quiet]);
   useEffect(() => {
     soundOn.current = sound;
   }, [sound]);

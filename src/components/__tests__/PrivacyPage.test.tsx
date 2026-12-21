@@ -308,3 +308,13 @@ test("covers deleted-message copies, log posting, and security incidents", () =>
   ).toHaveTextContent(/notify Discord and the affected users/);
   expect(screen.getByRole("article")).not.toHaveTextContent(/mindset/);
 });
+
+test("separates public chat consent from private support and explains local retention", () => {
+  render(<PrivacyPage />);
+  const article = screen.getByRole("article");
+  expect(article).toHaveTextContent(
+    /Join public chat.*WidgetBot.*public Discord channel/,
+  );
+  expect(article).toHaveTextContent(/30 days after its last confirmed opt-in/);
+  expect(article).toHaveTextContent(/Hiding or forgetting does not end access/);
+});

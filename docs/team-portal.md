@@ -5,6 +5,10 @@ the team terms of service (`/team/terms`) and a framed view of the team Etherpad
 at `pad.tripsit.me` (`/team/pad`). Only members who currently hold the
 **Team TripSit** Discord role can open it.
 
+Members who also hold the **Moderator** role get a moderator section: a
+"Moderators" list on `/team` and an "Appeal review" link to the ban appeal queue
+at `/team/appeals` (see [staff-appeal-review.md](staff-appeal-review.md)).
+
 ## How access works
 
 The portal reuses the staff sign-in described in
@@ -33,9 +37,9 @@ The session lasts as long as the Keycloak access token (capped at one hour).
 When it runs out, the next page load goes back through Keycloak; with a live
 Keycloak SSO session this takes no clicks.
 
-One session cookie serves both staff areas. A team member who isn't an appeal
-reviewer is shown "no permission" on `/dashboard/appeals`, because that page
-still checks Ban Members on every load.
+The moderator section is hidden from other members, and `/team/appeals` answers
+them with 403 and no queue. Hiding it is only for the page: TripBot checks the
+Moderator role again on every appeals request.
 
 ## Editing the documents
 
@@ -55,7 +59,10 @@ TripBot's existing `KEYCLOAK_URL`, Keycloak admin credentials and
 
 | Method | Path | Result |
 | --- | --- | --- |
-| GET | `/api/v2/team/session` | `{ isTeamMember: true, displayName }`; 401 without a valid token, 403 without the role, linked account or guild membership, 503 if Discord can't be asked |
+| GET | `/api/v2/team/session` | `{ isTeamMember: true, isModerator, displayName }`; 401 without a valid token, 403 without the role, linked account or guild membership, 503 if Discord can't be asked |
+
+`isModerator` needs the TripBot change that added it. Against an older TripBot it
+is missing, and the portal shows no moderator section.
 
 ## The pad
 

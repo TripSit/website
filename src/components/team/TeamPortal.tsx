@@ -25,6 +25,15 @@ export const teamPages = [
   },
 ];
 
+// Shown only to members TripBot reports as holding the Moderator role.
+export const moderatorPages = [
+  {
+    href: "/team/appeals",
+    label: "Appeal review",
+    blurb: "Ban appeals waiting for a moderator's decision.",
+  },
+];
+
 const accessMessages: Record<Exclude<TeamAccess, "authorized">, string> = {
   login: "Sign in with Discord to open the team portal.",
   denied:
@@ -41,6 +50,7 @@ const navLink =
 export default function TeamPortal({
   access,
   name,
+  isModerator = false,
   title,
   page,
   wide = false,
@@ -48,6 +58,7 @@ export default function TeamPortal({
 }: Readonly<{
   access: TeamAccess;
   name: string;
+  isModerator?: boolean;
   title: string;
   page: string;
   wide?: boolean;
@@ -72,19 +83,21 @@ export default function TeamPortal({
             <>
               <nav aria-label="Team portal">
                 <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-0 text-sm">
-                  {[{ href: "/team", label: "Portal" }, ...teamPages].map(
-                    (link) => (
-                      <li key={link.href}>
-                        <Link
-                          href={link.href}
-                          className={navLink}
-                          aria-current={link.href === page ? "page" : undefined}
-                        >
-                          {link.label}
-                        </Link>
-                      </li>
-                    ),
-                  )}
+                  {[
+                    { href: "/team", label: "Portal" },
+                    ...teamPages,
+                    ...(isModerator ? moderatorPages : []),
+                  ].map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        className={navLink}
+                        aria-current={link.href === page ? "page" : undefined}
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
                 </ul>
               </nav>
               <form method="post" action="/api/staff/auth/logout?to=team">

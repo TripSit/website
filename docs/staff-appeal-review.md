@@ -1,9 +1,10 @@
 # Staff appeal review
 
-The staff area is served at `/dashboard/appeals` (`/dashboard` redirects there).
-It adapts Warden's appeal cards and decision workflow to this site's Pages Router
-and TripSit styling. The public `/appeal` login and submission flow are unchanged.
-The team portal (`/team`) shares this sign-in, with its own role check; see
+The appeal queue is the team portal's moderator section, at `/team/appeals`
+(`/dashboard` and `/dashboard/appeals` redirect there). It adapts Warden's appeal
+cards and decision workflow to this site's Pages Router and TripSit styling. The
+public `/appeal` login and submission flow are unchanged. The page needs both the
+portal's Team TripSit role and the Moderator role; see
 [team-portal.md](team-portal.md).
 
 ## Configuration
@@ -61,9 +62,10 @@ hostname; server-side requests use `/api/v2/appeals/staff`.
 
 - TripBot validates the Keycloak access token and resolves the linked Discord ID.
 - Every staff read and decision fetches current guild membership and requires
-  Discord's `BanMembers` permission (including administrators). There is no demo,
-  trial moderator, or realm-role fallback. Missing identity, missing membership,
-  and permission service failures deny access.
+  the Discord **Moderator** role (TripBot's `ROLE_MODERATOR`). Ban Members alone
+  is not enough: the bot makes the unban itself. There is no demo, trial
+  moderator, or realm-role fallback. Missing identity, missing membership, and
+  permission service failures deny access.
 - The website uses state plus PKCE for login and an encrypted HttpOnly,
   SameSite=Lax cookie. HTTPS cookies use the `__Host-` prefix. Access tokens never
   reach page props, JavaScript storage, or client-visible API bodies.

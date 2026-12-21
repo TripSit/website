@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import TeamPortal from "../team/TeamPortal";
-import AppealReviewPage from "../../pages/dashboard/appeals";
+import TeamAppealsPage from "../../pages/team/appeals";
 
 afterEach(() => {
   localStorage.clear();
@@ -17,7 +17,7 @@ test.each(["team portal", "appeal review"])(
           {null}
         </TeamPortal>
       ) : (
-        <AppealReviewPage access="login" name="" />
+        <TeamAppealsPage access="login" name="" />
       ),
     );
     expect(document.querySelector("[data-site-header]")).toBeInTheDocument();

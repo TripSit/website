@@ -24,12 +24,18 @@ export const getServerSideProps: GetServerSideProps<Props> = async (
 
 // pad.tripsit.me is its own service. This page frames it for the team, but it
 // does not control who can reach the pad directly.
-export default function TeamPadPage({ access, name, pad }: Readonly<Props>) {
+export default function TeamPadPage({
+  access,
+  name,
+  isModerator,
+  pad,
+}: Readonly<Props>) {
   const src = pad ? `${padOrigin}/p/${encodeURIComponent(pad)}` : padOrigin;
   return (
     <TeamPortal
       access={access}
       name={name}
+      isModerator={isModerator}
       title={pad ? `Team pad: ${pad}` : "Team pad"}
       page={page}
       wide

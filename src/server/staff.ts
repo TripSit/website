@@ -217,7 +217,7 @@ export function teamSession(token: string) {
 export type StaffArea = "appeals" | "team";
 
 export const staffAreaPages: Record<StaffArea, string> = {
-  appeals: "/dashboard/appeals",
+  appeals: "/team/appeals",
   team: "/team",
 };
 

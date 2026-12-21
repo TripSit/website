@@ -204,7 +204,7 @@ it("rejects OAuth callbacks without the matching state cookie before token excha
   );
   expect(res.redirect).toHaveBeenCalledWith(
     303,
-    "/dashboard/appeals?signin=expired",
+    "/team/appeals?signin=expired",
   );
   expect(fetch).not.toHaveBeenCalled();
 });
@@ -240,10 +240,7 @@ it("validates live staff access before establishing a session", async () => {
     }),
     res,
   );
-  expect(res.redirect).toHaveBeenCalledWith(
-    303,
-    "/dashboard/appeals?signin=denied",
-  );
+  expect(res.redirect).toHaveBeenCalledWith(303, "/team/appeals?signin=denied");
   expect(String(res.getHeader("Set-Cookie"))).not.toContain("staff_session");
 });
 
@@ -278,7 +275,7 @@ it("completes staff OAuth with two scoped HttpOnly cookies and no tokens in the 
     }),
     res,
   );
-  expect(res.redirect).toHaveBeenCalledWith(303, "/dashboard/appeals");
+  expect(res.redirect).toHaveBeenCalledWith(303, "/team/appeals");
   const setCookies = res.getHeader("Set-Cookie") as string[];
   expect(setCookies).toHaveLength(2);
   expect(setCookies[0]).toContain("__Host-staff_login=;");
@@ -318,7 +315,7 @@ it("allows staff logout only from the configured website origin", async () => {
     }),
     res,
   );
-  expect(res.redirect).toHaveBeenCalledWith(303, "/dashboard/appeals");
+  expect(res.redirect).toHaveBeenCalledWith(303, "/team/appeals");
   expect(String(res.getHeader("Set-Cookie"))).toContain("Max-Age=0");
 });
 
@@ -611,7 +608,7 @@ describe("staff sign-in routes", () => {
     await authHandler(req({ query: { action: "callback" } }), callback);
     expect(callback.redirect).toHaveBeenCalledWith(
       303,
-      "/dashboard/appeals?signin=unavailable",
+      "/team/appeals?signin=unavailable",
     );
   });
 
@@ -632,7 +629,7 @@ describe("staff sign-in routes", () => {
     );
     expect(cancelled.redirect).toHaveBeenCalledWith(
       303,
-      "/dashboard/appeals?signin=expired",
+      "/team/appeals?signin=expired",
     );
     jest.mocked(fetch).mockResolvedValueOnce({ ok: false } as Response);
     const refused = response();
@@ -645,7 +642,7 @@ describe("staff sign-in routes", () => {
     );
     expect(refused.redirect).toHaveBeenCalledWith(
       303,
-      "/dashboard/appeals?signin=expired",
+      "/team/appeals?signin=expired",
     );
   });
 
@@ -669,7 +666,7 @@ describe("staff sign-in routes", () => {
     );
     expect(res.redirect).toHaveBeenCalledWith(
       303,
-      "/dashboard/appeals?signin=unavailable",
+      "/team/appeals?signin=unavailable",
     );
     expect(fetch).toHaveBeenCalledTimes(1);
   });
@@ -712,7 +709,7 @@ describe("staff sign-in routes", () => {
     );
     expect(res.redirect).toHaveBeenCalledWith(
       303,
-      "/dashboard/appeals?signin=unavailable",
+      "/team/appeals?signin=unavailable",
     );
   });
 });

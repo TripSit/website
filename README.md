@@ -78,6 +78,6 @@ deployment verification, UAT testing, and production sign-off.
 
 ## Staff appeal review
 
-The staff appeal queue is available at `/dashboard/appeals`. See
+The staff appeal queue is the team portal's moderator section, at `/team/appeals`. See
 [staff appeal review setup](docs/staff-appeal-review.md) for the separate staff
 Keycloak client, runtime settings, TripBot API contract, and rollout checks.

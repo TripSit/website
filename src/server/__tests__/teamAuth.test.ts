@@ -186,7 +186,7 @@ describe("team sign-in", () => {
       "https://bot.example/api/v2/appeals/staff/session",
       expect.anything(),
     );
-    expect(res.redirect).toHaveBeenCalledWith(303, "/dashboard/appeals");
+    expect(res.redirect).toHaveBeenCalledWith(303, "/team/appeals");
   });
 
   it("signs out back to the portal", async () => {

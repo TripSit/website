@@ -7,7 +7,12 @@ import { StaffError, staffToken, teamSession } from "./staff";
 export type TeamAccess =
   "authorized" | "login" | "denied" | "unavailable" | "expired";
 
-export type TeamGate = { access: TeamAccess; name: string };
+// isModerator is set only for an authorized member.
+export type TeamGate = {
+  access: TeamAccess;
+  name: string;
+  isModerator?: boolean;
+};
 
 // Set by /api/staff/auth/callback when sign-in does not finish.
 const signinResults = new Set<string>(["denied", "expired", "unavailable"]);
@@ -39,7 +44,12 @@ export async function teamGate({
     if (team?.isTeamMember !== true) return { access: "denied", name: "" };
     const name =
       typeof team.displayName === "string" ? team.displayName : "Team member";
-    return { access: "authorized", name };
+    // Opens the moderator section; TripBot checks the role again on every appeals request.
+    return {
+      access: "authorized",
+      name,
+      isModerator: team.isModerator === true,
+    };
   } catch (error) {
     const status = error instanceof StaffError ? error.status : 503;
     res.statusCode = status === 401 ? 200 : status;

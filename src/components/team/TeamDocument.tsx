@@ -7,12 +7,19 @@ import type { TeamDocumentProps } from "@/server/team";
 export default function TeamDocument({
   access,
   name,
+  isModerator,
   html,
   title,
   page,
 }: Readonly<TeamDocumentProps & { title: string; page: string }>) {
   return (
-    <TeamPortal access={access} name={name} title={title} page={page}>
+    <TeamPortal
+      access={access}
+      name={name}
+      isModerator={isModerator}
+      title={title}
+      page={page}
+    >
       <div className={proseClass} dangerouslySetInnerHTML={{ __html: html }} />
     </TeamPortal>
   );

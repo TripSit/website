@@ -8,6 +8,7 @@ import TeamTermsPage, {
   getServerSideProps as termsProps,
 } from "@/pages/team/terms";
 import TeamPadPage, { getServerSideProps as padProps } from "@/pages/team/pad";
+import { getServerSideProps as appealsProps } from "@/pages/team/appeals";
 import { writeStaffCookie } from "@/server/staff";
 
 const environment = { ...process.env };
@@ -76,6 +77,7 @@ describe("team portal access", () => {
     ["/team/agreement", agreementProps],
     ["/team/terms", termsProps],
     ["/team/pad", padProps],
+    ["/team/appeals", appealsProps],
   ] as const)(
     "sends someone without a session from %s to Discord sign-in",
     async (page, loader) => {
@@ -108,7 +110,11 @@ describe("team portal access", () => {
   it("checks the team role live with TripBot on every load", async () => {
     teamMember();
     const { props } = await load(homeProps as Loader, {}, sessionCookies());
-    expect(props).toEqual({ access: "authorized", name: "Moonbear" });
+    expect(props).toEqual({
+      access: "authorized",
+      name: "Moonbear",
+      isModerator: false,
+    });
     expect(fetch).toHaveBeenCalledWith(
       "https://bot.example/api/v2/team/session",
       expect.objectContaining({ cache: "no-store" }),
@@ -118,7 +124,11 @@ describe("team portal access", () => {
   it("uses a generic name when TripBot sends none", async () => {
     teamMember({ isTeamMember: true });
     const { props } = await load(homeProps as Loader, {}, sessionCookies());
-    expect(props).toEqual({ access: "authorized", name: "Team member" });
+    expect(props).toEqual({
+      access: "authorized",
+      name: "Team member",
+      isModerator: false,
+    });
   });
 
   it("denies someone who has lost the team role", async () => {

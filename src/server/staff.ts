@@ -213,6 +213,20 @@ export function teamSession(token: string) {
   return botRequest(token, "/team/session", {}, teamMessages);
 }
 
+// For /team/webchat: guest requests sent with this pass are this member's
+// tests, which alert Tripsitters only. TripBot checks the team role first.
+export async function teamWebchatPass(token: string): Promise<string> {
+  const result = await botRequest(
+    token,
+    "/team/webchat-test",
+    { method: "POST" },
+    teamMessages,
+  );
+  if (typeof result?.pass !== "string")
+    throw new StaffError(503, "TripBot could not complete the request.");
+  return result.pass;
+}
+
 // The staff areas one sign-in can return to. Each checks its own permission.
 export type StaffArea = "appeals" | "team";
 

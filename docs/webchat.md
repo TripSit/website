@@ -183,6 +183,33 @@ While it is set:
   On its own, without `WEBCHAT_MODE`, that offers every visitor the
   public chat choice above, with a line saying the chat service isn't responding.
 
+## Team test page
+
+`/team/webchat` shows TripBot's chat to signed-in team members, whatever
+`WEBCHAT_MODE` says, so the team can try it while `/webchat` still shows
+WidgetBot. It uses the team portal's sign-in: someone without a session goes to
+Discord sign-in, and only members TripBot reports as holding the **Team TripSit**
+role see the chat.
+
+On each load the page's server asks TripBot (`POST /api/v2/team/webchat-test`,
+with the member's sign-in token) for a pass, and the page sends it with the
+request. TripBot then treats the request as that member's test:
+
+- it alerts Tripsitters only, never Helpers, including the five-minute reminder,
+  "asked for help again" and **Backup**;
+- the thread name says `(web TEST)`, and the intake and the team's announcement
+  say it's a test and who sent it.
+
+A banner on the page says the same. A pass lasts an hour and ends when TripBot
+restarts; after that, sending a request shows "This test page has expired.
+Reload it to send a test request." Reloading gets a new pass.
+
+The test needs TripBot with this change and its `test_by` migration, plus
+TripBot's `WEBCHAT_ENABLED=true` and `WEBCHAT_ORIGIN` set to this site. Pauses
+and bans apply to tests like any other request. The test page uses the same
+browser session cookie as `/webchat`, so a member with a real conversation open
+in this browser sees that conversation instead.
+
 ## Checks
 
 The installed Next.js guides were read before implementation. Website checks:

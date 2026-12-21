@@ -1,8 +1,10 @@
 # Team portal
 
 The team portal lives at `/team`. It holds the team agreement (`/team/agreement`),
-the team terms of service (`/team/terms`) and a framed view of the team Etherpad
-at `pad.tripsit.me` (`/team/pad`). Only members who currently hold the
+the team terms of service (`/team/terms`), a framed view of the team Etherpad
+at `pad.tripsit.me` (`/team/pad`) and a test page for the new guest webchat
+(`/team/webchat`, see [webchat.md](webchat.md#team-test-page)). Only members who
+currently hold the
 **Team TripSit** Discord role can open it.
 
 Members who also hold the **Moderator** role get a moderator section: a
@@ -57,9 +59,10 @@ admit anyone; until then every sign-in ends as "unavailable". The endpoint uses
 TripBot's existing `KEYCLOAK_URL`, Keycloak admin credentials and
 `DISCORD_GUILD_ID`. It allows 120 requests per member per minute.
 
-| Method | Path | Result |
-| --- | --- | --- |
-| GET | `/api/v2/team/session` | `{ isTeamMember: true, isModerator, displayName }`; 401 without a valid token, 403 without the role, linked account or guild membership, 503 if Discord can't be asked |
+| Method | Path                        | Result                                                                                                                                                                 |
+| ------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/v2/team/session`      | `{ isTeamMember: true, isModerator, displayName }`; 401 without a valid token, 403 without the role, linked account or guild membership, 503 if Discord can't be asked |
+| POST   | `/api/v2/team/webchat-test` | `{ pass }` for `/team/webchat`, valid for an hour; same checks and errors as above                                                                                     |
 
 `isModerator` needs the TripBot change that added it. Against an older TripBot it
 is missing, and the portal shows no moderator section.

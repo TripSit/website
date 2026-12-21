@@ -440,7 +440,11 @@ function BackupView({
   );
 }
 
-export default function Webchat() {
+// testPass: from the team portal's test page. TripBot then alerts Tripsitters
+// only and marks the request as a test.
+export default function Webchat({
+  testPass,
+}: Readonly<{ testPass?: string }> = {}) {
   // Keep private requests paused while the public chat choice is visible.
   const [backup, setBackup] = useState<string | null>(null);
   const backupShown = useRef(false);
@@ -701,6 +705,7 @@ export default function Webchat() {
           displayName: data.get("displayName"),
           triage: data.get("triage"),
           intro: data.get("intro"),
+          ...(testPass ? { testPass } : {}),
           ...(shareContext
             ? {
                 browserContext: {

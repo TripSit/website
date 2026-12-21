@@ -23,6 +23,11 @@ export const teamPages = [
     label: "Team pad",
     blurb: "Our shared Etherpad at pad.tripsit.me, for notes and drafts.",
   },
+  {
+    href: "/team/webchat",
+    label: "Webchat test",
+    blurb: "Try the new guest webchat. Requests alert Tripsitters only.",
+  },
 ];
 
 // Shown only to members TripBot reports as holding the Moderator role.

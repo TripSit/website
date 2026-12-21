@@ -44,6 +44,9 @@ test("posts a form that needs no account and says everything sent is public (#19
   expect(screen.getByLabelText("Your name (optional)")).not.toBeRequired();
   expect(screen.getByText("Everything you send is public.")).toBeVisible();
   expect(
+    screen.getByText(/shared with the content team on Discord/),
+  ).toBeVisible();
+  expect(
     screen.getByRole("link", { name: "TripSit's drug database on GitHub" }),
   ).toHaveAttribute("href", "https://github.com/TripSit/drugs/issues");
   expect(screen.getByRole("button", { name: "Send feedback" })).toHaveAttribute(
@@ -66,7 +69,7 @@ test("explains what went wrong and offers GitHub instead", () => {
     <ComboFeedbackPage
       {...props({
         status: "error",
-        error: "github-failed",
+        error: "send-failed",
         values: {
           name: "Sam",
           contact: "",
@@ -80,7 +83,7 @@ test("explains what went wrong and offers GitHub instead", () => {
   );
   const alert = screen.getByRole("alert");
   expect(alert).toHaveTextContent(
-    "Something went wrong sending your feedback to GitHub.",
+    "Something went wrong sending your feedback.",
   );
   expect(
     within(alert).getByRole("link", { name: "post it on GitHub yourself" }),
@@ -120,6 +123,6 @@ test("thanks the sender and links the new issue", () => {
 
 test("thanks the sender without a link when there's no issue number", () => {
   render(<ComboFeedbackPage {...props({ status: "sent" })} />);
-  expect(screen.getByText(/reviews feedback on GitHub/)).toBeVisible();
+  expect(screen.getByText(/drug team will review it/)).toBeVisible();
   expect(screen.queryByRole("link", { name: /^issue #/ })).toBeNull();
 });

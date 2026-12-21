@@ -9,10 +9,12 @@ import {
   allowSubmission,
   clientAddress,
   createIssue,
+  discordMessage,
   feedbackIssue,
   feedbackValues,
   looksAutomated,
   newIssueUrl,
+  postToDiscord,
   readForm,
   resetRateLimits,
   submitFeedback,
@@ -70,6 +72,24 @@ const github = (
   jest.fn(
     async () => new Response(JSON.stringify(data), { status }),
   ) as unknown as typeof fetch;
+
+const WEBHOOK = "https://discord.com/api/webhooks/1/abc";
+
+// GitHub answers with `githubStatus` (as `github` does), the webhook with `discordStatus`.
+const both = (githubStatus = 201, discordStatus = 200) =>
+  jest.fn(async (url: string | URL) =>
+    String(url).startsWith(WEBHOOK)
+      ? new Response("{}", { status: discordStatus })
+      : github(githubStatus)(String(url)),
+  ) as unknown as typeof fetch;
+
+// The message a fetch mock was asked to post to Discord.
+const posted = (fetchImpl: typeof fetch) => {
+  const call = jest
+    .mocked(fetchImpl)
+    .mock.calls.find(([url]) => String(url).startsWith(WEBHOOK));
+  return call ? JSON.parse(String(call[1]?.body)) : undefined;
+};
 
 beforeEach(() => resetRateLimits());
 
@@ -281,13 +301,77 @@ describe("the issue", () => {
   });
 });
 
+describe("the Discord post", () => {
+  const pair = values({
+    name: "@everyone",
+    contact: "sam#1",
+    first: "mdma",
+    second: "ssris",
+  });
+
+  it("links the issue and pings nobody", () => {
+    const message = discordMessage(pair, feedbackIssue(pair), {
+      number: 42,
+      url: "https://github.com/TripSit/drugs/issues/42",
+    });
+    expect(message.allowed_mentions).toEqual({ parse: [] });
+    expect(message.embeds[0]).toMatchObject({
+      title: "Combo feedback: MDMA + SSRIs",
+      url: "https://github.com/TripSit/drugs/issues/42",
+      description: "MDMA and SSRIs should be rated higher.",
+    });
+    expect(message.embeds[0].fields).toEqual([
+      {
+        name: "Combination",
+        value: expect.stringMatching(/^MDMA \+ SSRIs \(currently rated /),
+      },
+      { name: "From", value: "@everyone", inline: true },
+      { name: "Contact", value: "sam#1", inline: true },
+      {
+        name: "GitHub issue",
+        value: "[#42](https://github.com/TripSit/drugs/issues/42)",
+      },
+    ]);
+  });
+
+  it("says when there's no issue, name or contact", () => {
+    const message = discordMessage(values(), feedbackIssue(values()), null);
+    expect(message.embeds[0].url).toBeUndefined();
+    expect(message.embeds[0].fields.map((field) => field.value)).toEqual([
+      "Not given",
+      "Anonymous",
+      "None given",
+      "Not filed",
+    ]);
+  });
+
+  it("is posted to the webhook, which confirms it", async () => {
+    const fetchImpl = both();
+    const message = discordMessage(values(), feedbackIssue(values()), null);
+    await postToDiscord(message, `${WEBHOOK}?thread_id=7`, fetchImpl);
+    const [url, init] = jest.mocked(fetchImpl).mock.calls[0];
+    expect(String(url)).toBe(`${WEBHOOK}?thread_id=7&wait=true`);
+    expect(init?.method).toBe("POST");
+    expect(posted(fetchImpl)).toEqual(message);
+    await expect(
+      postToDiscord(message, WEBHOOK, both(201, 404)),
+    ).rejects.toThrow("404");
+  });
+});
+
 describe("a submission", () => {
-  // An empty token string means "not configured", as an unset variable does.
-  const send = (fields: URLSearchParams, token = "t", fetchImpl = github()) =>
+  // An empty token or webhook means "not configured", as an unset variable does.
+  const send = (
+    fields: URLSearchParams,
+    token = "t",
+    fetchImpl = github(),
+    webhookUrl = "",
+  ) =>
     submitFeedback(fields, {
       address: "198.51.100.1",
       now: NOW,
       token,
+      webhookUrl,
       fetchImpl,
     });
 
@@ -326,13 +410,71 @@ describe("a submission", () => {
 
     jest.spyOn(console, "error").mockImplementation(() => {});
     const failed = await send(humanForm(), "t", github(500, {}));
-    expect(failed).toMatchObject({ kind: "error", error: "github-failed" });
+    expect(failed).toMatchObject({ kind: "error", error: "send-failed" });
+    const bothFailed = await send(humanForm(), "t", both(500, 500), WEBHOOK);
+    expect(bothFailed).toMatchObject({ kind: "error", error: "send-failed" });
 
-    for (let i = 0; i < 4; i += 1) await send(humanForm());
+    for (let i = 0; i < 3; i += 1) await send(humanForm());
     expect(await send(humanForm())).toMatchObject({
       kind: "error",
       error: "rate-limited",
     });
+  });
+});
+
+describe("a submission with the Discord webhook", () => {
+  const send = (token: string, fetchImpl: typeof fetch) =>
+    submitFeedback(humanForm({ first: "mdma", second: "ssris" }), {
+      address: "198.51.100.1",
+      now: NOW,
+      token,
+      webhookUrl: WEBHOOK,
+      fetchImpl,
+    });
+  const issue42 = {
+    number: 42,
+    url: "https://github.com/TripSit/drugs/issues/42",
+  };
+
+  beforeEach(() => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it("files the issue, then posts it to Discord with its link", async () => {
+    const fetchImpl = both();
+    await expect(send("t", fetchImpl)).resolves.toEqual({
+      kind: "sent",
+      issue: issue42,
+    });
+    expect(posted(fetchImpl).embeds[0].url).toBe(issue42.url);
+  });
+
+  it("is sent with Discord alone, and says no issue was filed", async () => {
+    const noToken = both();
+    await expect(send("", noToken)).resolves.toEqual({
+      kind: "sent",
+      issue: null,
+    });
+    expect(noToken).toHaveBeenCalledTimes(1);
+
+    const githubDown = both(500);
+    await expect(send("t", githubDown)).resolves.toEqual({
+      kind: "sent",
+      issue: null,
+    });
+    expect(posted(githubDown).embeds[0].fields.at(-1).value).toBe("Not filed");
+  });
+
+  it("is sent when the issue was filed but Discord failed", async () => {
+    await expect(send("t", both(201, 500))).resolves.toEqual({
+      kind: "sent",
+      issue: issue42,
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      "Combo feedback: couldn't post to Discord",
+      expect.any(Error),
+    );
   });
 });
 
@@ -349,6 +491,7 @@ describe("the page", () => {
 
   afterEach(() => {
     delete process.env.COMBO_FEEDBACK_GITHUB_TOKEN;
+    delete process.env.COMBO_FEEDBACK_DISCORD_WEBHOOK_URL;
     jest.restoreAllMocks();
   });
 
@@ -385,6 +528,17 @@ describe("the page", () => {
     await expect(getServerSideProps(context(request(body)))).resolves.toEqual({
       redirect: { destination: "/combo/feedback?sent=42", statusCode: 303 },
     });
+  });
+
+  it("posts to Discord when only the webhook is set", async () => {
+    process.env.COMBO_FEEDBACK_DISCORD_WEBHOOK_URL = WEBHOOK;
+    const fetchImpl = both();
+    jest.spyOn(globalThis, "fetch").mockImplementation(fetchImpl);
+    const body = humanForm({ started: String(Date.now() - 60_000) }).toString();
+    await expect(getServerSideProps(context(request(body)))).resolves.toEqual({
+      redirect: { destination: "/combo/feedback?sent=0", statusCode: 303 },
+    });
+    expect(posted(fetchImpl).embeds[0].fields.at(-1).value).toBe("Not filed");
   });
 
   it("sends a bot to the same thank-you page, without an issue", async () => {

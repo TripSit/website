@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { RISK, type RiskKey } from "./comboData";
 import styles from "./comboChecker.module.css";
 
@@ -38,7 +39,7 @@ function ComboCard({
           <div className={`${styles.cardTitle} ${styles.disp}`}>{title}</div>
           <div
             className={`${styles.cardLabel} ${styles.mono}`}
-            style={{ color: r.badge }}
+            style={{ "--risk-color": r.badge } as CSSProperties}
           >
             {r.label}
           </div>

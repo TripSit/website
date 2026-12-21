@@ -4,6 +4,32 @@
   min-height: 100vh;
   font-family: Arial, sans-serif;
 }
+
+/* The downloadable poster keeps its fixed colours in both themes. */
+:global([data-theme="dark"]) .page {
+  background: var(--night);
+  color: var(--ink);
+}
+
+:global([data-theme="dark"])
+  .page
+  :is(.toolbar, .builder, .toolbar select, .exportControls input) {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:global([data-theme="dark"]) .page :is(.builder h2, .groups legend) {
+  color: var(--ink);
+}
+
+:global([data-theme="dark"]) .page .hint {
+  color: var(--mute);
+}
+
+:global([data-theme="dark"]) .page :is(.toolbar a, .builder a) {
+  color: var(--cyan);
+}
 .page *,
 .page *::before,
 .page *::after {
@@ -51,6 +77,12 @@
   background: #165b8c;
   color: white;
   cursor: pointer;
+}
+.actions .themeSwitch {
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
 }
 .actions a,
 .actions button {

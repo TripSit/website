@@ -4,6 +4,7 @@ import NextHead from "next/head";
 import { useRouter } from "next/router";
 import { useEffect, useRef, useState } from "react";
 import Head from "../Head";
+import ThemeSwitch from "../ThemeSwitch";
 import logo from "../../../public/assets/img/logo.png";
 import {
   GROUPS,
@@ -156,6 +157,7 @@ export default function ComboChart({
           </select>
         </label>
         <div className={styles.actions}>
+          <ThemeSwitch className={styles.themeSwitch} />
           <button type="button" onClick={() => setFit((value) => !value)}>
             {fit ? "Actual size" : "Fit to width"}
           </button>

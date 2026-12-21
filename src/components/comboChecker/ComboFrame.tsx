@@ -5,6 +5,7 @@ import logo from "../../../public/assets/img/logo.png";
 import { comboFontVariables } from "../fonts";
 import { envOrDefault } from "../../utils/envOrDefault";
 import styles from "./comboChecker.module.css";
+import ThemeSwitch from "../ThemeSwitch";
 
 // The combination pages' top bar and footer, around the page's own <main>.
 function ComboFrame({
@@ -49,6 +50,7 @@ function ComboFrame({
           >
             Tools
           </Link>
+          <ThemeSwitch className={styles.themeSwitch} />
         </div>
       </nav>
 

@@ -89,9 +89,9 @@ function SubstanceSelector({
               onClick={() => onToggle(name)}
               aria-pressed={sel}
               style={{
-                color: sel ? "#ffffff" : "#16507b",
-                background: sel ? "var(--cc-accent)" : "#ffffff",
-                border: `1px solid ${sel ? "var(--cc-accent)" : "#cde5f6"}`,
+                color: sel ? "#ffffff" : "var(--cc-link)",
+                background: sel ? "var(--cc-selected)" : "var(--cc-panel)",
+                border: `1px solid ${sel ? "var(--cc-selected)" : "var(--cc-line)"}`,
                 padding: sel ? "11px 18px 11px 14px" : "11px 18px",
               }}
             >

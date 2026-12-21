@@ -11,6 +11,10 @@
 
 .root {
   --cc-accent: #2487ce;
+  --cc-panel: #ffffff;
+  --cc-link: #16507b;
+  --cc-line: #cde5f6;
+  --cc-selected: #17669e;
   min-height: 100vh;
   background: #ffffff;
   color: #444444;
@@ -21,6 +25,66 @@
     sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+:global([data-theme="dark"]) .root {
+  --cc-panel: var(--surface);
+  --cc-link: var(--cyan);
+  --cc-line: var(--line);
+  background: var(--night);
+  color: var(--ink);
+}
+
+:global([data-theme="dark"]) .root :is(.card, .search, .empty, .disclaimer) {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+:global([data-theme="dark"]) .root :is(.search, .cardTitle) {
+  color: var(--ink);
+}
+
+:global([data-theme="dark"])
+  .root
+  :is(
+    .subtitle,
+    .emptyText,
+    .cardNote,
+    .nicknames,
+    .disclaimer,
+    .pairText,
+    .sourceAuthor
+  ) {
+  color: var(--mute);
+}
+
+:global([data-theme="dark"])
+  .root
+  :is(.title, .sectionLabel, .pairHeading, .disclaimer strong) {
+  color: var(--violet);
+}
+
+:global([data-theme="dark"])
+  .root
+  :is(.nicknamesTitle, .cardLink, .cardLink:hover, a:not([class])) {
+  color: var(--cyan);
+}
+
+:global([data-theme="dark"]) .root .cardLabel {
+  color: color-mix(in srgb, var(--risk-color), white 35%);
+}
+
+:global([data-theme="dark"]) .root :is(.formInput, .formLabel, .formHint) {
+  color: var(--ink);
+}
+
+:global([data-theme="dark"]) .root .formInput {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.nav .themeSwitch {
+  color: #ffffff;
 }
 /* Plain links: the site-wide #2487ce is 3.9:1 on white and 3.7:1 on the disclaimer;
    this is 4.9:1 and 4.75:1. Styled links (nav pills, buttons) have a class and keep theirs. */
@@ -96,7 +160,7 @@
   background: color-mix(in srgb, var(--cc-accent) 87%, black);
 }
 @media (max-width: 600px) {
-  .navLinks {
+  .navLink {
     display: none !important;
   }
 }
@@ -323,6 +387,7 @@
   line-height: 1.2;
 }
 .cardLabel {
+  color: var(--risk-color);
   margin-top: 3px;
   font-size: 11px;
   font-weight: 400;

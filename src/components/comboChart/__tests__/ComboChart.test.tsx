@@ -168,14 +168,15 @@ it("prerenders supported languages, rejects others, and canonicalizes English", 
 it("prints only the poster, sized to fit one page", () => {
   let pageRule = "";
   const print = jest.fn(() => {
-    pageRule = document.head.querySelector("style")?.textContent ?? "";
+    pageRule =
+      document.head.querySelector("style[data-chart-print]")?.textContent ?? "";
   });
   globalThis.print = print;
   render(<ComboChart {...props} />);
   fireEvent.click(screen.getByRole("button", { name: "Print" }));
   expect(print).toHaveBeenCalledTimes(1);
   expect(pageRule).toMatch(/^@page \{ size: \d+px \d+px; margin: 0; \}$/);
-  expect(document.head.querySelector("style")).toBeNull();
+  expect(document.head.querySelector("style[data-chart-print]")).toBeNull();
 });
 
 it("switches between fitting the screen and actual size", () => {

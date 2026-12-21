@@ -1,6 +1,7 @@
 import type { GetServerSideProps } from "next";
 import Head from "../components/Head";
 import PageShell from "../components/PageShell";
+import Header from "../components/Header";
 import { useEffect } from "react";
 import Webchat, { forgetChatDetails } from "../components/Webchat";
 import { expireChatDetails } from "../components/webchatPrivacy";
@@ -34,12 +35,15 @@ export default function WebchatPage({ mode = "tripbot" }: Props) {
     );
   }
   return (
-    <main
-      id="main"
-      className={`${fontVariables} font-body text-ink antialiased`}
-    >
-      <Head title={title} description={description} path="/webchat" />
-      <Webchat />
-    </main>
+    <>
+      <Header minimal />
+      <main
+        id="main"
+        className={`${fontVariables} pt-20 font-body text-ink antialiased`}
+      >
+        <Head title={title} description={description} path="/webchat" />
+        <Webchat />
+      </main>
+    </>
   );
 }

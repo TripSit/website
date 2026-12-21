@@ -8,6 +8,7 @@ import ThemeSwitch from "./ThemeSwitch";
 import { solidButton } from "./buttonClasses";
 import { envOrDefault } from "../utils/envOrDefault";
 import { BiChevronDown, BiList, BiXLg } from "./icons";
+import { fontVariables } from "./fonts";
 
 const domain = envOrDefault(process.env.NEXT_PUBLIC_DNS_DOMAIN, "tripsit.me");
 
@@ -221,7 +222,9 @@ const topLinkClass =
 const panelLinkClass =
   "block rounded-md px-2 py-1.5 text-sm text-ink transition hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 
-function Header() {
+// Use the same header on every page. Private chat uses the minimal variant to
+// keep external navigation and account controls out of the intake flow.
+function Header({ minimal = false }: Readonly<{ minimal?: boolean }>) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -280,136 +283,152 @@ function Header() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-line/60 bg-night/85 text-ink backdrop-blur">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-6 px-12 xl:px-6">
-          <Link href="/" className="shrink-0" onClick={closeAll}>
+      <header
+        data-site-header
+        className={`${fontVariables} fixed inset-x-0 top-0 z-50 border-b border-line/60 bg-night/85 font-body text-ink backdrop-blur print:hidden`}
+      >
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-8 xl:px-6">
+          <Link
+            href="/"
+            aria-label="TripSit home"
+            className="shrink-0"
+            onClick={closeAll}
+          >
             {/* 36px tall is about 102px wide. Without sizes, Next serves its 3840px
                 variant (109 KB) for this; it's at the top of every page, so load it
                 eagerly too. The light theme's copy has a dark fill (#76); it's lazy, so it
                 isn't fetched while it's hidden. */}
             <Image
               src={logo}
-              alt="TripSit home"
+              alt=""
               className="h-9 w-auto light:hidden"
               sizes="102px"
               loading="eager"
             />
             <Image
               src={logoLight}
-              alt="TripSit home"
+              alt=""
               className="hidden h-9 w-auto light:inline"
               sizes="102px"
             />
           </Link>
 
           {/* Desktop nav */}
-          <nav
-            className="relative hidden items-center xl:flex"
-            aria-label="Main"
-          >
-            {directLinks.map((link) => (
-              <NavAnchor
-                key={link.label}
-                link={link}
-                className={topLinkClass}
-              />
-            ))}
+          {!minimal && (
+            <nav
+              className="relative hidden items-center xl:flex"
+              aria-label="Main"
+            >
+              {directLinks.map((link) => (
+                <NavAnchor
+                  key={link.label}
+                  link={link}
+                  className={topLinkClass}
+                />
+              ))}
 
-            {menus.map((menu) => (
-              // Only tracks the pointer over the trigger and its panel (hover opens the menu).
-              // Keyboard users open it with the button and close it with Escape, so this
-              // wrapper is presentational.
-              <div
-                key={menu.label}
-                role="none"
-                className="relative"
-                onMouseEnter={() => openNow(menu.label)}
-                onMouseLeave={closeSoon}
-              >
-                <button
-                  type="button"
-                  className={`${topLinkClass} inline-flex cursor-pointer items-center gap-1.5`}
-                  aria-expanded={openMenu === menu.label}
-                  onClick={() => toggleMenu(menu.label)}
+              {menus.map((menu) => (
+                // Only tracks the pointer over the trigger and its panel (hover opens the menu).
+                // Keyboard users open it with the button and close it with Escape, so this
+                // wrapper is presentational.
+                <div
+                  key={menu.label}
+                  role="none"
+                  className="relative"
+                  onMouseEnter={() => openNow(menu.label)}
+                  onMouseLeave={closeSoon}
                 >
-                  {menu.label}
-                  <BiChevronDown
-                    className={`text-xs transition-transform ${
-                      openMenu === menu.label ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {openMenu === menu.label && (
-                  <div className="absolute left-1/2 top-full w-max -translate-x-1/2 pt-4">
-                    <div className="grid grid-cols-2 gap-x-10 gap-y-6 rounded-2xl border-[1px] border-solid border-line bg-surface p-6 shadow-2xl shadow-night/60">
-                      {menu.groups.map((group) => (
-                        <div key={group.label} className="min-w-40">
-                          <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-widest text-mute">
-                            {group.label}
-                          </p>
-                          <ul className="list-none pl-0">
-                            {group.links.map((link) => (
-                              <li key={link.label}>
-                                <NavAnchor
-                                  link={link}
-                                  className={panelLinkClass}
-                                  onNavigate={closeAll}
-                                />
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
+                  <button
+                    type="button"
+                    className={`${topLinkClass} inline-flex cursor-pointer items-center gap-1.5`}
+                    aria-expanded={openMenu === menu.label}
+                    onClick={() => toggleMenu(menu.label)}
+                  >
+                    {menu.label}
+                    <BiChevronDown
+                      className={`text-xs transition-transform ${
+                        openMenu === menu.label ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {openMenu === menu.label && (
+                    <div className="absolute left-1/2 top-full w-max -translate-x-1/2 pt-4">
+                      <div className="grid grid-cols-2 gap-x-10 gap-y-6 rounded-2xl border-[1px] border-solid border-line bg-surface p-6 shadow-2xl shadow-night/60">
+                        {menu.groups.map((group) => (
+                          <div key={group.label} className="min-w-40">
+                            <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-widest text-mute">
+                              {group.label}
+                            </p>
+                            <ul className="list-none pl-0">
+                              {group.links.map((link) => (
+                                <li key={link.label}>
+                                  <NavAnchor
+                                    link={link}
+                                    className={panelLinkClass}
+                                    onNavigate={closeAll}
+                                  />
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            ))}
+                  )}
+                </div>
+              ))}
 
-            {trailingLinks.map((link) => (
-              <NavAnchor
-                key={link.label}
-                link={link}
-                className={topLinkClass}
-              />
-            ))}
-          </nav>
+              {trailingLinks.map((link) => (
+                <NavAnchor
+                  key={link.label}
+                  link={link}
+                  className={topLinkClass}
+                />
+              ))}
+            </nav>
+          )}
 
-          <div className="flex shrink-0 items-center gap-4">
-            <a
-              href="https://discord.gg/tripsit"
-              className="hidden rounded-full border-[1px] border-solid border-cyan px-6 py-2 text-sm text-cyan transition hover:bg-cyan/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan md:block"
-            >
-              Join Discord
-            </a>
-            <Link
-              href="/webchat"
-              className={`${solidButton} hidden bg-violet px-6 py-2 text-sm md:block`}
-              onClick={closeAll}
-            >
-              Get Help Now
-            </Link>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+            {!minimal && (
+              <a
+                href="https://discord.gg/tripsit"
+                className="hidden rounded-full border-[1px] border-solid border-cyan px-6 py-2 text-sm text-cyan transition hover:bg-cyan/10 hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan md:block"
+              >
+                Join Discord
+              </a>
+            )}
+            {!minimal && (
+              <Link
+                href="/webchat"
+                className={`${solidButton} hidden bg-violet px-6 py-2 text-sm md:block`}
+                onClick={closeAll}
+              >
+                Get Help Now
+              </Link>
+            )}
             <ThemeSwitch />
-            <ProfileButton />
-            <button
-              type="button"
-              className={`cursor-pointer rounded-lg p-2 text-2xl leading-none text-ink transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan xl:hidden`}
-              aria-expanded={mobileOpen}
-              aria-label={mobileOpen ? "Close menu" : "Open menu"}
-              onClick={() => setMobileOpen(!mobileOpen)}
-            >
-              {mobileOpen ? <BiXLg /> : <BiList />}
-            </button>
+            {!minimal && <ProfileButton />}
+            {!minimal && (
+              <button
+                type="button"
+                className={`cursor-pointer rounded-lg p-2 text-2xl leading-none text-ink transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan xl:hidden`}
+                aria-expanded={mobileOpen}
+                aria-label={mobileOpen ? "Close menu" : "Open menu"}
+                onClick={() => setMobileOpen(!mobileOpen)}
+              >
+                {mobileOpen ? <BiXLg /> : <BiList />}
+              </button>
+            )}
           </div>
         </div>
       </header>
 
       {/* Mobile menu is a sibling of the header: its backdrop-blur creates a
           containing block that would trap a fixed child at header height */}
-      {mobileOpen && (
+      {!minimal && mobileOpen && (
         <nav
           aria-label="Mobile"
-          className="fixed inset-x-0 bottom-0 top-20 z-40 overflow-y-auto border-t border-line/60 bg-night px-12 pb-16 pt-6 text-ink xl:hidden"
+          className={`${fontVariables} fixed inset-x-0 bottom-0 top-20 z-40 overflow-y-auto border-t border-line/60 bg-night px-5 pb-16 pt-6 font-body text-ink sm:px-12 xl:hidden print:hidden`}
         >
           <div className="mb-6 flex gap-4 md:hidden">
             <Link

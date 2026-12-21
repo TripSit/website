@@ -83,9 +83,6 @@
   border-color: var(--line);
 }
 
-.nav .themeSwitch {
-  color: #ffffff;
-}
 /* Plain links: the site-wide #2487ce is 3.9:1 on white and 3.7:1 on the disclaimer;
    this is 4.9:1 and 4.75:1. Styled links (nav pills, buttons) have a class and keep theirs. */
 .root a:not([class]) {
@@ -106,63 +103,6 @@
 }
 .mono {
   font-family: var(--font-dm-mono), ui-monospace, monospace;
-}
-
-/* ---- Top app bar ---- */
-.nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px clamp(14px, 4vw, 30px);
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: #000000;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-.brand {
-  display: flex;
-  align-items: center;
-  text-decoration: none;
-}
-.brandLogo {
-  height: 26px;
-  width: auto;
-  display: block;
-}
-.navLinks {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 14px;
-  font-weight: 500;
-}
-.navLink {
-  padding: 9px 16px;
-  border-radius: 4px;
-  color: #dfe7ee;
-  text-decoration: none;
-  transition: background 0.15s;
-}
-.navLink:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: #dfe7ee;
-}
-/* White on the accent itself (#2487ce) is 3.9:1; 13% darker is 4.9:1. */
-.navLinkActive {
-  color: #fff;
-  background: color-mix(in srgb, var(--cc-accent) 87%, black);
-}
-.navLinkActive:hover {
-  color: #fff;
-  filter: brightness(1.08);
-  background: color-mix(in srgb, var(--cc-accent) 87%, black);
-}
-@media (max-width: 600px) {
-  .navLink {
-    display: none !important;
-  }
 }
 
 /* ---- Main ---- */

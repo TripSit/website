@@ -89,27 +89,8 @@
 .topBar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 16px;
-}
-.brand {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  border-radius: 8px;
-}
-.brand img {
-  height: 32px;
-  width: auto;
-}
-.logoLight {
-  display: none;
-}
-:global([data-theme="light"]) .logoDark {
-  display: none;
-}
-:global([data-theme="light"]) .logoLight {
-  display: block;
 }
 .headerControls {
   display: flex;
@@ -811,23 +792,6 @@
   border: 1px solid var(--chat-soft-line);
   border-radius: 20px;
   overflow: hidden;
-}
-
-.shell .themeSwitch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  min-width: 44px;
-  padding: 0;
-  background: transparent;
-  color: var(--chat-muted);
-  font-size: 20px;
-}
-.shell .themeSwitch:hover:not(:disabled) {
-  background: var(--chat-hover);
-  color: var(--chat-ink);
-  box-shadow: none;
 }
 
 /* The resources panel, which opens beside the chat. */

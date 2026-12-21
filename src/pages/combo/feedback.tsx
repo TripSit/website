@@ -18,7 +18,8 @@ import {
 
 // Combo chart feedback (#196). A plain HTML form that posts back to this page, so it works
 // without JavaScript and needs no /api route (TripBot's router takes /api on this host). The
-// server files it as an issue in TripSit/drugs; see src/utils/comboFeedback.server.ts.
+// server files it as an issue in TripSit/drugs and posts it to the content team's Discord
+// channel; see src/utils/comboFeedback.server.ts.
 
 type Option = { slug: string; name: string };
 
@@ -62,6 +63,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
       address: clientAddress(req),
       now,
       token: process.env.COMBO_FEEDBACK_GITHUB_TOKEN,
+      webhookUrl: process.env.COMBO_FEEDBACK_DISCORD_WEBHOOK_URL,
     });
     if (result.kind === "sent") {
       // Post/Redirect/Get, so reloading the thank-you page doesn't send it twice.
@@ -111,7 +113,7 @@ const ERRORS: Record<FeedbackError, string> = {
   "rate-limited":
     "We've had a lot of feedback in the last hour, so we can't send yours from here right now.",
   "not-configured": "We can't send feedback from this site at the moment.",
-  "github-failed": "Something went wrong sending your feedback to GitHub.",
+  "send-failed": "Something went wrong sending your feedback.",
 };
 
 const DRUGS_ISSUES = "https://github.com/TripSit/drugs/issues";
@@ -163,7 +165,7 @@ function Sent({ issueNumber }: Readonly<{ issueNumber: number | null }>) {
           {", where the drug team will review it. You can follow it there."}
         </>
       ) : (
-        "The drug team reviews feedback on GitHub, in TripSit's drug database."
+        "TripSit's drug team will review it."
       )}
     </output>
   );
@@ -314,7 +316,7 @@ export default function ComboFeedbackPage({
                   TripSit&apos;s drug database on GitHub
                 </a>
                 {
-                  ", including your name and contact details if you give them. Leave them out to stay anonymous."
+                  " and shared with the content team on Discord, including your name and contact details if you give them. Leave them out to stay anonymous."
                 }
               </p>
 

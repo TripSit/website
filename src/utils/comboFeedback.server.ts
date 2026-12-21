@@ -5,9 +5,7 @@ import { substanceFromSlug } from "../components/comboChecker/comboLinks";
 
 // Combo chart feedback (#196). The form at /combo/feedback needs no login: the server files
 // each message as an issue in TripSit's drug database repository, where the drug team reviews
-// ratings, and posts it to the content team's Discord channel. Filing needs
-// COMBO_FEEDBACK_GITHUB_TOKEN, a token that can create issues there; posting needs
-// COMBO_FEEDBACK_DISCORD_WEBHOOK_URL, a webhook for #content. Either is enough on its own.
+// ratings. Posting needs COMBO_FEEDBACK_GITHUB_TOKEN, a token that can create issues there.
 // Everything sent is public on GitHub, which the form says.
 
 export const DRUGS_REPO = "TripSit/drugs";
@@ -31,7 +29,7 @@ export type FeedbackError =
   | "same-substance"
   | "rate-limited"
   | "not-configured"
-  | "send-failed";
+  | "github-failed";
 
 export const EMPTY_VALUES: FeedbackValues = {
   name: "",
@@ -107,8 +105,8 @@ export function resetRateLimits(): void {
   overall = [];
 }
 
-// Five submissions an hour from one address and thirty from everyone, so a flood can't bury
-// the drug team's issue list or #content.
+// Five issues an hour from one address and thirty from everyone, so a flood can't bury the
+// drug team's issue list.
 export function allowSubmission(address: string, now: number): boolean {
   const since = now - WINDOW_MS;
   overall = overall.filter((time) => time > since);
@@ -256,94 +254,23 @@ export async function createIssue(
   return { number: data.number, url: data.html_url };
 }
 
-/* ---- The Discord post ---- */
-
-export type DiscordMessage = {
-  allowed_mentions: { parse: string[] };
-  embeds: {
-    title: string;
-    url?: string;
-    description: string;
-    fields: { name: string; value: string; inline?: boolean }[];
-  }[];
-};
-
-// One embed, under Discord's limits (description 4096, field 1024, embed 6000) because the
-// form's are lower. Nobody is pinged, whatever the message says.
-export function discordMessage(
-  values: FeedbackValues,
-  issue: FeedbackIssue,
-  created: CreatedIssue | null,
-): DiscordMessage {
-  return {
-    allowed_mentions: { parse: [] },
-    embeds: [
-      {
-        title: issue.title,
-        url: created?.url,
-        description: values.message,
-        fields: [
-          { name: "Combination", value: combinationLine(values) },
-          { name: "From", value: values.name || "Anonymous", inline: true },
-          {
-            name: "Contact",
-            value: values.contact || "None given",
-            inline: true,
-          },
-          {
-            name: "GitHub issue",
-            value: created
-              ? `[#${created.number}](${created.url})`
-              : "Not filed",
-          },
-        ],
-      },
-    ],
-  };
-}
-
-export async function postToDiscord(
-  message: DiscordMessage,
-  webhookUrl: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<void> {
-  // wait=true makes Discord confirm the message was saved instead of answering 204 early.
-  const url = new URL(webhookUrl);
-  url.searchParams.set("wait", "true");
-  const response = await fetchImpl(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "User-Agent": "tripsit-website-combo-feedback",
-    },
-    body: JSON.stringify(message),
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok) {
-    throw new Error(`Discord answered ${response.status}`);
-  }
-}
-
 export type SubmitResult =
   | { kind: "sent"; issue: CreatedIssue | null }
   | { kind: "error"; error: FeedbackError; fallbackUrl: string | null };
 
 // One submission, start to finish. Bots get a quiet "sent"; problems a person can fix come
-// back as errors. It counts as sent once it reached GitHub or Discord; when neither took it,
-// the person gets a filled-in GitHub link.
+// back as errors; when GitHub can't be reached, the person gets a filled-in GitHub link.
 export async function submitFeedback(
   fields: URLSearchParams,
   {
     address,
     now,
     token,
-    webhookUrl,
     fetchImpl,
   }: Readonly<{
     address: string;
     now: number;
     token: string | undefined;
-    webhookUrl: string | undefined;
     fetchImpl?: typeof fetch;
   }>,
 ): Promise<SubmitResult> {
@@ -353,33 +280,14 @@ export async function submitFeedback(
   if (invalid) return { kind: "error", error: invalid, fallbackUrl: null };
   const issue = feedbackIssue(values);
   const fallbackUrl = newIssueUrl(issue);
-  if (!token && !webhookUrl) {
-    return { kind: "error", error: "not-configured", fallbackUrl };
-  }
+  if (!token) return { kind: "error", error: "not-configured", fallbackUrl };
   if (!allowSubmission(address, now)) {
     return { kind: "error", error: "rate-limited", fallbackUrl };
   }
-  let created: CreatedIssue | null = null;
-  if (token) {
-    try {
-      created = await createIssue(issue, token, fetchImpl);
-    } catch (error) {
-      console.error("Combo feedback: couldn't create the GitHub issue", error);
-    }
+  try {
+    return { kind: "sent", issue: await createIssue(issue, token, fetchImpl) };
+  } catch (error) {
+    console.error("Combo feedback: couldn't create the GitHub issue", error);
+    return { kind: "error", error: "github-failed", fallbackUrl };
   }
-  let posted = false;
-  if (webhookUrl) {
-    try {
-      await postToDiscord(
-        discordMessage(values, issue, created),
-        webhookUrl,
-        fetchImpl,
-      );
-      posted = true;
-    } catch (error) {
-      console.error("Combo feedback: couldn't post to Discord", error);
-    }
-  }
-  if (created || posted) return { kind: "sent", issue: created };
-  return { kind: "error", error: "send-failed", fallbackUrl };
 }

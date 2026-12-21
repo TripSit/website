@@ -35,3 +35,12 @@ explicitly instead of claiming CI/CD parity.
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Font licensing policy
+
+Never reintroduce Futura, including Futura Std, in CSS, font stacks, assets,
+remote imports, generated graphics, or other website code. Do not add proprietary
+or commercially licensed fonts. Use only fonts with a verified open-source
+license (such as SIL OFL or Apache 2.0). Verify the license before adding or
+updating a font and retain required license and attribution notices for bundled
+assets. If the license cannot be verified, do not use the font.

@@ -21,8 +21,8 @@
   --color-cyan: var(--cyan);
   --color-amber: var(--amber);
 
-  --font-display: var(--font-space-grotesk), "Futura", sans-serif;
-  --font-body: var(--font-inter), "Futura", sans-serif;
+  --font-display: var(--font-space-grotesk), sans-serif;
+  --font-body: var(--font-inter), sans-serif;
 
   /* Bootstrap's spinner speed, kept for the appeal page (src/components/appealUi.ts). It slowed
    * down rather than stopping for people who ask for less motion. */

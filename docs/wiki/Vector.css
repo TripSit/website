@@ -38,7 +38,7 @@ body {
 .mw-body-content .mw-heading1,
 .mw-body-content h2,
 .mw-body-content .mw-heading2 {
-	font-family: "Space Grotesk", Futura, "Helvetica Neue", Arial, sans-serif;
+	font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
 }
 
 /* ---- The article: stays white ---- */
@@ -87,7 +87,7 @@ body {
 	right: 0;
 	bottom: 34px;
 	text-align: center;
-	font-family: "Space Grotesk", Futura, "Helvetica Neue", Arial, sans-serif;
+	font-family: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
 	font-size: 22px;
 	font-weight: 700;
 	letter-spacing: 0.08em;

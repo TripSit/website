@@ -20,7 +20,7 @@
   --chat-error-ink: #ffddc2;
   /* No drop shadow on the dark page, where it shows as a band under each card. */
   --chat-shadow: none;
-  --chat-display: var(--font-space-grotesk), "Futura", sans-serif;
+  --chat-display: var(--font-space-grotesk), sans-serif;
   width: min(100% - 40px, 920px);
   margin: 0 auto;
   padding: 20px 0 40px;

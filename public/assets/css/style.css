@@ -10,7 +10,7 @@
 # General
 --------------------------------------------------------------*/
 body {
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
 }
 
 a {
@@ -29,7 +29,7 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
 }
 
 /*--------------------------------------------------------------
@@ -132,7 +132,7 @@ h6 {
   line-height: 1;
   font-weight: 300;
   letter-spacing: 0.5px;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
 }
 
 #header .logoImage {
@@ -438,7 +438,7 @@ h6 {
   font-weight: 700;
   line-height: 72px;
   color: #683394;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
 }
 
 #hero h2 {
@@ -448,7 +448,7 @@ h6 {
 }
 
 #hero .btn-get-started {
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-weight: 500;
   font-size: 14px;
   letter-spacing: 0.5px;
@@ -622,7 +622,7 @@ section {
 }
 
 .about .content .btn-learn-more {
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-weight: 600;
   font-size: 14px;
   letter-spacing: 1px;
@@ -644,7 +644,7 @@ section {
 }
 
 .about .content .aboutAccWrapper {
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-weight: 600;
   font-size: 14px;
   letter-spacing: 1px;
@@ -670,7 +670,7 @@ section {
   background: inherit;
   display: block;
   position: relative;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-size: 16px;
   line-height: 24px;
   font-weight: 500;
@@ -723,7 +723,7 @@ section {
 
 .counts .count-box p {
   padding: 8px 0 0 0;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-weight: 600;
   font-size: 14px;
   color: #1e6ca6;
@@ -1178,7 +1178,7 @@ section {
 }
 
 .cta .cta-btn {
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-weight: 600;
   font-size: 14px;
   letter-spacing: 1px;
@@ -1231,7 +1231,7 @@ section {
   background: inherit;
   display: block;
   position: relative;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-size: 16px;
   line-height: 24px;
   font-weight: 500;
@@ -1636,7 +1636,7 @@ section {
   font-size: 42px;
   color: #2487ce;
   font-weight: 500;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   margin-bottom: 20px;
 }
 
@@ -1683,7 +1683,7 @@ section {
   transition: none;
   font-size: 14px;
   font-weight: 400;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-weight: 600;
   transition: 0.3s;
   border: 2px solid #2487ce;
@@ -1755,7 +1755,7 @@ section {
   background: inherit;
   display: block;
   position: relative;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-size: 16px;
   line-height: 24px;
   font-weight: 500;
@@ -1873,7 +1873,7 @@ section {
 }
 
 .appeal .content .btn-learn-more {
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-weight: 600;
   font-size: 14px;
   letter-spacing: 1px;
@@ -1895,7 +1895,7 @@ section {
 }
 
 .appeal .content .appealAccWrapper {
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-weight: 600;
   font-size: 14px;
   letter-spacing: 1px;
@@ -1921,7 +1921,7 @@ section {
   background: inherit;
   display: block;
   position: relative;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-size: 16px;
   line-height: 24px;
   font-weight: 500;
@@ -2158,7 +2158,7 @@ section {
   font-size: 14px;
   line-height: 24px;
   margin-bottom: 0;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   color: #777777;
 }
 
@@ -2311,7 +2311,7 @@ section {
 
 
 #factsheets .factsheetsAccWrapper {
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-weight: 600;
   font-size: 14px;
   letter-spacing: 1px;
@@ -2337,7 +2337,7 @@ section {
   background: inherit;
   display: block;
   position: relative;
-  font-family: "Futura", sans-serif;
+  font-family: sans-serif;
   font-size: 16px;
   line-height: 24px;
   font-weight: 500;

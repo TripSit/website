@@ -17,8 +17,8 @@
   --color-cyan: #46d8ec;
   --color-amber: #f2b94b;
 
-  --font-display: var(--font-space-grotesk), "Futura", sans-serif;
-  --font-body: var(--font-inter), "Futura", sans-serif;
+  --font-display: var(--font-space-grotesk), sans-serif;
+  --font-body: var(--font-inter), sans-serif;
 }
 
 body {

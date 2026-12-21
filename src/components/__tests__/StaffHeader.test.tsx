@@ -24,6 +24,10 @@ test.each(["team portal", "appeal review"])(
     expect(
       screen.getByRole("navigation", { name: "Main" }),
     ).toBeInTheDocument();
+    // Staff sign in through /api/staff/auth, so the public account button stays out.
+    expect(
+      screen.queryByRole("button", { name: "Login" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Use the light theme" }),
     );

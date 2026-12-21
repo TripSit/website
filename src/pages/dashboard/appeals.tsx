@@ -62,7 +62,7 @@ export default function AppealReviewPage({ access, name }: Readonly<Props>) {
     <div
       className={`${fontVariables} min-h-screen bg-night font-body text-ink`}
     >
-      <Header />
+      <Header hideAccount />
       <NextHead>
         <title>Appeal review — TripSit staff</title>
         <meta name="robots" content="noindex,nofollow" />

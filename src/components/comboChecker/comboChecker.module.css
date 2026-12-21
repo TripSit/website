@@ -83,6 +83,12 @@
   border-color: var(--line);
 }
 
+/* The border colours above outrank .search:focus and .formInput:focus, which have no outline. */
+:global([data-theme="dark"]) .root :is(.search, .formInput):focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 40%, transparent);
+}
+
 /* Plain links: the site-wide #2487ce is 3.9:1 on white and 3.7:1 on the disclaimer;
    this is 4.9:1 and 4.75:1. Styled links (nav pills, buttons) have a class and keep theirs. */
 .root a:not([class]) {

@@ -58,7 +58,7 @@ export default function TeamPortal({
     <div
       className={`${fontVariables} min-h-screen bg-night font-body text-ink`}
     >
-      <Header />
+      <Header hideAccount />
       <NextHead>
         <title>{`${title} — TripSit team`}</title>
         <meta name="robots" content="noindex,nofollow" />

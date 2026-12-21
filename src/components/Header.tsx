@@ -223,8 +223,12 @@ const panelLinkClass =
   "block rounded-md px-2 py-1.5 text-sm text-ink transition hover:text-cyan focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan";
 
 // Use the same header on every page. Private chat uses the minimal variant to
-// keep external navigation and account controls out of the intake flow.
-function Header({ minimal = false }: Readonly<{ minimal?: boolean }>) {
+// keep external navigation and account controls out of the intake flow. Staff pages
+// hide the account button: they sign in through /api/staff/auth, not its Keycloak tokens.
+function Header({
+  minimal = false,
+  hideAccount = false,
+}: Readonly<{ minimal?: boolean; hideAccount?: boolean }>) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -407,7 +411,7 @@ function Header({ minimal = false }: Readonly<{ minimal?: boolean }>) {
               </Link>
             )}
             <ThemeSwitch />
-            {!minimal && <ProfileButton />}
+            {!minimal && !hideAccount && <ProfileButton />}
             {!minimal && (
               <button
                 type="button"

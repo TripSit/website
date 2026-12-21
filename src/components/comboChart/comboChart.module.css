@@ -2,6 +2,7 @@
   background: #eceef1;
   color: #17232e;
   min-height: 100vh;
+  padding-top: 5rem;
   font-family: Arial, sans-serif;
 }
 
@@ -77,12 +78,6 @@
   background: #165b8c;
   color: white;
   cursor: pointer;
-}
-.actions .themeSwitch {
-  padding: 8px;
-  border: 0;
-  background: transparent;
-  color: inherit;
 }
 .actions a,
 .actions button {
@@ -367,6 +362,7 @@
   .page {
     background: white;
     min-height: 0;
+    padding-top: 0;
   }
   .scroll {
     padding: 0;

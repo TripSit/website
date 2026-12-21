@@ -1,6 +1,6 @@
 import type { GetServerSideProps } from "next";
 import NextHead from "next/head";
-import Link from "next/link";
+import Header from "@/components/Header";
 import AppealReview from "@/components/staff/AppealReview";
 import { solidButton } from "@/components/buttonClasses";
 import styles from "@/components/staff/staff.module.css";
@@ -60,18 +60,15 @@ const accessMessages = {
 export default function AppealReviewPage({ access, name }: Readonly<Props>) {
   return (
     <div
-      data-bs-theme="dark"
       className={`${fontVariables} min-h-screen bg-night font-body text-ink`}
     >
+      <Header />
       <NextHead>
         <title>Appeal review — TripSit staff</title>
         <meta name="robots" content="noindex,nofollow" />
       </NextHead>
-      <header className="border-b border-line">
+      <div className="border-b border-line pt-20">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-[20px] py-[20px]">
-          <Link href="/" className="text-cyan">
-            ← TripSit
-          </Link>
           <span className="text-sm text-mute">Staff · Appeal review</span>
           {access === "authorized" && (
             <form method="post" action="/api/staff/auth/logout">
@@ -81,7 +78,7 @@ export default function AppealReviewPage({ access, name }: Readonly<Props>) {
             </form>
           )}
         </div>
-      </header>
+      </div>
       <main className="mx-auto max-w-5xl px-[20px] py-10">
         <h1 className="font-display text-3xl">Ban appeal review</h1>
         {access === "authorized" ? (

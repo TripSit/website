@@ -148,7 +148,7 @@ try {
     if (!response?.ok()) throw new Error(`Chart request failed: ${route}`);
     await page.addStyleTag({
       content:
-        "nextjs-portal { display: none !important; } [data-combo-chart] { zoom: 1 !important; }",
+        "nextjs-portal, [data-site-header] { display: none !important; } [data-combo-chart] { zoom: 1 !important; }",
     });
     await page.evaluate(async () => {
       // The logo's srcset is sized for screens, so at deviceScaleFactor 1 the

@@ -4,7 +4,7 @@ import NextHead from "next/head";
 import { useRouter } from "next/router";
 import { useEffect, useRef, useState } from "react";
 import Head from "../Head";
-import ThemeSwitch from "../ThemeSwitch";
+import Header from "../Header";
 import logo from "../../../public/assets/img/logo.png";
 import {
   GROUPS,
@@ -40,6 +40,7 @@ function printChart() {
   const poster = document.querySelector<HTMLElement>("[data-combo-chart]");
   if (!poster) return;
   const style = document.createElement("style");
+  style.dataset.chartPrint = "";
   style.textContent = `@page { size: ${poster.offsetWidth}px ${poster.offsetHeight + 2}px; margin: 0; }`;
   document.head.append(style);
   try {
@@ -119,6 +120,7 @@ export default function ComboChart({
 
   return (
     <div className={styles.page}>
+      <Header />
       <Head
         title={`${translation.title} - TripSit`}
         path={chartPath(language)}
@@ -157,7 +159,6 @@ export default function ComboChart({
           </select>
         </label>
         <div className={styles.actions}>
-          <ThemeSwitch className={styles.themeSwitch} />
           <button type="button" onClick={() => setFit((value) => !value)}>
             {fit ? "Actual size" : "Fit to width"}
           </button>

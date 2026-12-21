@@ -7,12 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import logo from "../../public/assets/img/logo.png";
-import logoLight from "../../public/assets/img/logo-light.png";
 import styles from "./webchat.module.css";
-import ThemeSwitch from "./ThemeSwitch";
 import WebchatBackup from "./WebchatBackup";
 import { forgetWebchatGuest } from "./webchatGuest";
 import {
@@ -382,7 +378,6 @@ function connectionTone(status: string | undefined, connected: boolean) {
   return connected ? "on" : "waiting";
 }
 
-// The logo, the connection status, the resources panel and the theme switch, then the page title.
 function ChatHeader({
   title,
   intro,
@@ -395,22 +390,6 @@ function ChatHeader({
   return (
     <header className={styles.heading}>
       <div className={styles.topBar}>
-        <Link className={styles.brand} href="/" aria-label="TripSit home">
-          {/* The light theme's copy has a dark fill, as in the site header. */}
-          <Image
-            src={logo}
-            alt=""
-            className={styles.logoDark}
-            sizes="90px"
-            loading="eager"
-          />
-          <Image
-            src={logoLight}
-            alt=""
-            className={styles.logoLight}
-            sizes="90px"
-          />
-        </Link>
         <div className={styles.headerControls}>
           {connection ? (
             <output className={styles.connection} data-tone={connection.tone}>
@@ -418,7 +397,6 @@ function ChatHeader({
             </output>
           ) : null}
           <WebchatResources />
-          <ThemeSwitch className={styles.themeSwitch} />
         </div>
       </div>
       <div className={styles.titles}>

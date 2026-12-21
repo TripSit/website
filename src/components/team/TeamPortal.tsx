@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { solidButton } from "@/components/buttonClasses";
 import { fontVariables } from "@/components/fonts";
+import Header from "@/components/Header";
 import styles from "@/components/staff/staff.module.css";
 import type { TeamAccess } from "@/server/team";
 
@@ -55,20 +56,18 @@ export default function TeamPortal({
   const width = wide ? "max-w-6xl" : "max-w-4xl";
   return (
     <div
-      data-bs-theme="dark"
       className={`${fontVariables} min-h-screen bg-night font-body text-ink`}
     >
+      <Header />
       <NextHead>
         <title>{`${title} — TripSit team`}</title>
         <meta name="robots" content="noindex,nofollow" />
       </NextHead>
-      <header className="border-b border-line">
+      <div className="border-b border-line pt-20">
         <div
           className={`mx-auto flex ${width} flex-wrap items-center justify-between gap-4 px-[20px] py-[20px]`}
         >
-          <Link href="/" className="text-cyan">
-            ← TripSit
-          </Link>
+          <span className="text-sm text-mute">Team portal</span>
           {access === "authorized" && (
             <>
               <nav aria-label="Team portal">
@@ -96,7 +95,7 @@ export default function TeamPortal({
             </>
           )}
         </div>
-      </header>
+      </div>
       <main className={`mx-auto ${width} px-[20px] py-10`}>
         <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-violet">
           Team portal

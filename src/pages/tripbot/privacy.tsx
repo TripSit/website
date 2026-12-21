@@ -8,7 +8,7 @@ export default function PrivacyPage() {
       path="/tripbot/privacy"
       section={{ label: "TripBot", href: "/tripbot" }}
       description="What TripBot collects, how it uses and shares information, its retention and deletion limits, and how to contact TripSit about privacy."
-      updated="20 December 2026"
+      updated="21 December 2026"
     >
       <h2 id="TripSit's_Privacy_Policy">TripBot&apos;s Privacy Policy</h2>
       <p>
@@ -304,12 +304,27 @@ export default function PrivacyPage() {
         archive, and deletion timestamps, plus the timestamps it uses to track
         when a response was due, when the team responded, and when it sent
         reminders. It removes the Discord thread IDs, first message ID, and
-        moderator IDs. This scheduled cleanup marks the ticket as deleted but
-        does not erase the remaining database record. The record remains until a
-        successful <code>/privacy delete</code> or the eligible inactive-account
-        purge after six months without recorded activity, subject to the
-        exclusions described above. There is no automatic 14-day database
-        deletion rule for tickets.
+        moderator IDs, except the first responder described below. This
+        scheduled cleanup marks the ticket as deleted but does not erase the
+        remaining database record. The record remains until a successful{" "}
+        <code>/privacy delete</code> or the eligible inactive-account purge
+        after six months without recorded activity, subject to the exclusions
+        described above. There is no automatic 14-day database deletion rule for
+        tickets.
+      </p>
+      <h4 className="mt-8 text-lg font-semibold text-ink">
+        First-responder stats
+      </h4>
+      <p>
+        When a team member sends the first reply to someone waiting in a TripSit
+        session, TripBot stores that team member&apos;s TripBot user ID with the
+        ticket, next to the response timestamp. It does not store message
+        content. Leads and moderators can see how many sessions each team member
+        answered first and their typical reply time. A daily job clears this 90
+        days after the reply, and it is removed sooner if that team member uses{" "}
+        <code>/privacy delete</code> or their profile is purged for inactivity.{" "}
+        <code>/privacy get</code> shows team members how many sessions are
+        recorded for them.
       </p>
 
       <h3 id="Access">Who can see information</h3>

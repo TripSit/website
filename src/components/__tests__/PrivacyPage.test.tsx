@@ -13,7 +13,7 @@ test("hosts the current privacy policy with its local footer links", () => {
       name: "Viewing and deleting your information",
     }),
   ).toBeVisible();
-  expect(article.getByText("Last updated: 20 December 2026")).toBeVisible();
+  expect(article.getByText("Last updated: 21 December 2026")).toBeVisible();
   expect(
     article.getByRole("link", { name: "Reflect's privacy policy" }),
   ).toHaveAttribute("href", "/reflect/privacy");
@@ -45,6 +45,22 @@ test("explains six-day ticket retention and lifecycle data", () => {
   );
   expect(retention).toHaveTextContent(/\/privacy delete.*six months/);
   expect(retention).toHaveTextContent(/references needed to retry/);
+});
+
+test("explains first-responder stats and their 90-day retention", () => {
+  render(<PrivacyPage />);
+  expect(
+    screen.getByRole("heading", { level: 4, name: "First-responder stats" }),
+  ).toBeVisible();
+  const responder = screen.getByText(
+    (_, element) =>
+      element?.tagName === "P" &&
+      /first reply to someone waiting/.test(element.textContent ?? ""),
+  );
+  expect(responder).toHaveTextContent(/does not store message\s+content/);
+  expect(responder).toHaveTextContent(/Leads and moderators/);
+  expect(responder).toHaveTextContent(/90 days after the reply/);
+  expect(responder).toHaveTextContent(/\/privacy delete/);
 });
 
 test("explains TripBot deletion, moderation handling, and IRC opt-in", () => {

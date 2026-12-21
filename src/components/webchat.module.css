@@ -478,7 +478,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: clamp(260px, calc(100dvh - 500px), 600px);
+  /* 5rem of the budget is the fixed site header (h-20) above the chat. */
+  height: clamp(260px, calc(100dvh - 500px - 5rem), 600px);
   overflow-y: auto;
   overflow-wrap: anywhere;
   padding: 20px;
@@ -967,7 +968,7 @@
     white-space: nowrap;
   }
   .messages {
-    height: clamp(260px, calc(100dvh - 400px), 480px);
+    height: clamp(260px, calc(100dvh - 400px - 5rem), 480px);
     padding: 14px 12px;
   }
   .message,

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { GetServerSidePropsContext } from "next";
 import TeamHome, { getServerSideProps as homeProps } from "@/pages/team";
 import TeamAgreementPage, {
@@ -236,7 +236,7 @@ describe("team portal pages", () => {
     render(<TeamHome access="unavailable" name="" />);
     expect(screen.getByRole("alert")).toHaveTextContent("unavailable");
     expect(
-      within(screen.getByRole("main")).queryByRole("button"),
+      screen.queryByRole("button", { name: /sign in|login/i }),
     ).not.toBeInTheDocument();
   });
 

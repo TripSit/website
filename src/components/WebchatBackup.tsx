@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Link from "next/link";
-import WidgetBotChat from "./WidgetBotChat";
+import WidgetBotChat, { widgetBotUrl } from "./WidgetBotChat";
 import WebchatResources from "./WebchatResources";
 import styles from "./webchat.module.css";
 
@@ -29,6 +29,15 @@ export default function WebchatBackup({
           Joining loads WidgetBot, a third-party service.{" "}
           <Link href="/tripbot/privacy#Guest_webchat">Privacy policy</Link>
         </p>
+        {joined && (
+          // Browsers that block third-party cookies stop the embed from logging visitors in.
+          <p>
+            Can’t log in below?{" "}
+            <a href={widgetBotUrl()} target="_blank" rel="noopener noreferrer">
+              Open chat in a new tab
+            </a>
+          </p>
+        )}
         <div className={styles.actions}>
           {joined ? (
             <button type="button" onClick={() => setJoined(false)}>

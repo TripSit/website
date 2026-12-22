@@ -9,6 +9,7 @@ import {
 import WebchatPage, { getServerSideProps } from "@/pages/webchat";
 import { webchatMode } from "@/utils/webchatMode.server";
 
+import { getWebchatGuest } from "../webchatGuest";
 import { rememberDisplayName, rememberRequestCount } from "../webchatPrivacy";
 
 async function resumeConversation() {
@@ -1730,7 +1731,19 @@ describe("WEBCHAT_MODE, the way back to WidgetBot", () => {
   });
   test("asks before opening WidgetBot and never starts a private session", async () => {
     render(<WebchatPage mode="widgetbot" />);
+    const newTab = { name: "Open chat in a new tab" };
+    expect(screen.queryByRole("link", newTab)).toBeNull();
     expect(await backupEmbed()).toBeVisible();
+    // The way in when the browser blocks the embed's third-party storage, as the same guest.
+    const link = screen.getByRole("link", newTab);
+    expect(link).toHaveAttribute("target", "_blank");
+    const url = new URL(link.getAttribute("href") ?? "");
+    expect(url.origin + url.pathname).toBe(
+      "https://e.widgetbot.io/channels/960606557622657026/1052634176161054782/",
+    );
+    const guest = getWebchatGuest();
+    expect(url.searchParams.get("username")).toBe(guest.username);
+    expect(url.searchParams.get("avatar")).toBe(guest.avatar);
     expect(
       screen.getByRole("heading", { name: "TripSit live chat" }),
     ).toBeInTheDocument();

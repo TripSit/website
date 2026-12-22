@@ -10,6 +10,7 @@ import {
   EMPTY_VALUES,
   clientAddress,
   feedbackValues,
+  fromAnotherSite,
   readForm,
   submitFeedback,
   type FeedbackError,
@@ -62,6 +63,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
       address: clientAddress(req),
       now,
       token: process.env.COMBO_FEEDBACK_GITHUB_TOKEN,
+      crossSite: fromAnotherSite(req),
     });
     if (result.kind === "sent") {
       // Post/Redirect/Get, so reloading the thank-you page doesn't send it twice.

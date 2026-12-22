@@ -11,9 +11,12 @@ GitHub account (#196). The checker's "Suggest a correction" link and each pair p
   captures `/api` on the website's hostname (see `docs/staff-appeal-review.md`).
 - The server files each submission as an issue in
   [TripSit/drugs](https://github.com/TripSit/drugs/issues), labelled `combination`, titled
-  `Combo feedback: <pair>` (or the start of the message), with the current rating, the
-  sender's name and contact details if given, and the message quoted. A word joiner after
-  every `@` stops it notifying GitHub users.
+  `Combo feedback: <pair>` (or the start of the message), with the current rating. The
+  sender's name, contact details and message go in a code block, as plain text wrapped at 80
+  columns, so nothing they type can mention anyone (`@name` or `&#64;name`), reference other
+  repositories' issues, or add links, images or HTML. The fence is longer than any run of
+  backticks in the text, and name and contact are kept to one line. In the title, a word
+  joiner after every `@` stops it reading as a mention.
 - TripSit/drugs' Discord integration posts each new issue to `#content`, so the site doesn't
   post to Discord itself (a webhook post was added in #580 and removed as a duplicate).
 - Everything sent is public, and the form says so above the button.
@@ -27,8 +30,17 @@ The code is in `src/pages/combo/feedback.tsx` and `src/utils/comboFeedback.serve
 - A honeypot field (`website`) that people never see, and a minimum of 3 seconds between
   serving the form and posting it. A submission failing either is dropped, and the sender
   is still shown the thank-you page.
+- A form posted from another site is dropped the same way: browsers send `Sec-Fetch-Site`
+  (or, if older, `Origin`), and only this page's own form passes. That stops other pages
+  from making their visitors' browsers send feedback. curl sends neither header, so this
+  doesn't stop scripts.
 - At most 5 issues an hour from one address (`CF-Connecting-IP`, then the first
-  `X-Forwarded-For` hop) and 30 an hour overall. The limits are per server process.
+  `X-Forwarded-For` hop; an IPv6 address counts as its whole /64) and 30 an hour overall.
+  The limits are per server process.
+- None of this stops a determined script, which can leave the honeypot empty and send any
+  start time. The origin isn't locked to Cloudflare (Authenticated Origin Pulls is off), so
+  `CF-Connecting-IP` can be forged by anyone who reaches it directly. A Cloudflare challenge
+  or Turnstile on this page is what would stop scripts.
 
 ## Configuration
 

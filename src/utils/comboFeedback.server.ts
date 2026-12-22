@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http";
+import { isIP } from "node:net";
 import { RISK, getCombo } from "../components/comboChecker/comboData";
 import { LIMITS } from "../components/comboChecker/comboFeedbackLimits";
 import { substanceFromSlug } from "../components/comboChecker/comboLinks";
@@ -6,7 +7,8 @@ import { substanceFromSlug } from "../components/comboChecker/comboLinks";
 // Combo chart feedback (#196). The form at /combo/feedback needs no login: the server files
 // each message as an issue in TripSit's drug database repository, where the drug team reviews
 // ratings. Posting needs COMBO_FEEDBACK_GITHUB_TOKEN, a token that can create issues there.
-// Everything sent is public on GitHub, which the form says.
+// Everything sent is public on GitHub, which the form says. What people type goes into the
+// issue as plain text, so a submission can't mention, link or reference anything on GitHub.
 
 export const DRUGS_REPO = "TripSit/drugs";
 
@@ -53,6 +55,11 @@ function clean(value: string | null): string {
   return printable((value ?? "").replaceAll("\r\n", "\n")).trim();
 }
 
+// Name and contact are one line each: a newline would let them start Markdown of their own.
+function oneLine(value: string | null): string {
+  return clean(value).replaceAll(/\s+/g, " ");
+}
+
 function knownSlug(value: string | null): string {
   const slug = clean(value).toLowerCase();
   return substanceFromSlug(slug) ? slug : "";
@@ -61,8 +68,8 @@ function knownSlug(value: string | null): string {
 // The form's fields, tidied. Unknown substances are dropped rather than refused.
 export function feedbackValues(fields: URLSearchParams): FeedbackValues {
   return {
-    name: clean(fields.get("name")),
-    contact: clean(fields.get("contact")),
+    name: oneLine(fields.get("name")),
+    contact: oneLine(fields.get("contact")),
     message: clean(fields.get("message")),
     first: knownSlug(fields.get("first")),
     second: knownSlug(fields.get("second")),
@@ -92,6 +99,21 @@ export function looksAutomated(fields: URLSearchParams, now: number): boolean {
   return age < MIN_FILL_MS || age > MAX_FORM_AGE_MS;
 }
 
+// Browsers say which site a form was posted from. Only this page posts the form, so anything
+// else is another site making its visitors' browsers send feedback for it, and it's dropped
+// like a bot's. Browsers too old for Sec-Fetch-Site still send Origin; curl sends neither.
+export function fromAnotherSite(req: IncomingMessage): boolean {
+  const site = req.headers["sec-fetch-site"];
+  if (site) return site !== "same-origin" && site !== "none";
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== req.headers.host;
+  } catch {
+    return true; // "null", sent from sandboxed frames and other opaque origins
+  }
+}
+
 /* ---- Rate limits, per server process ---- */
 
 const WINDOW_MS = 60 * 60 * 1000;
@@ -105,9 +127,31 @@ export function resetRateLimits(): void {
   overall = [];
 }
 
+// An IPv6 visitor gets a whole /64 (one home or one server), or one machine could use a new
+// address for every submission. IPv4 addresses, including IPv4-mapped IPv6, count one each.
+export function rateKey(address: string): string {
+  const plain = address
+    .toLowerCase()
+    .replace(/^::ffff:(?=\d+\.\d+\.\d+\.\d+$)/, "");
+  if (isIP(plain) !== 6) return plain;
+  const [head, tail = ""] = plain.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = [
+    ...left,
+    ...new Array<string>(8 - left.length - right.length).fill("0"),
+    ...right,
+  ];
+  const prefix = groups
+    .slice(0, 4)
+    .map((group) => Number.parseInt(group, 16).toString(16));
+  return `${prefix.join(":")}::/64`;
+}
+
 // Five issues an hour from one address and thirty from everyone, so a flood can't bury the
 // drug team's issue list.
 export function allowSubmission(address: string, now: number): boolean {
+  const bucket = rateKey(address);
   const since = now - WINDOW_MS;
   overall = overall.filter((time) => time > since);
   for (const [key, times] of recent) {
@@ -115,9 +159,9 @@ export function allowSubmission(address: string, now: number): boolean {
     if (kept.length === 0) recent.delete(key);
     else recent.set(key, kept);
   }
-  const mine = recent.get(address) ?? [];
+  const mine = recent.get(bucket) ?? [];
   if (mine.length >= PER_ADDRESS || overall.length >= OVERALL) return false;
-  recent.set(address, [...mine, now]);
+  recent.set(bucket, [...mine, now]);
   overall.push(now);
   return true;
 }
@@ -157,16 +201,39 @@ export async function readForm(
 
 export type FeedbackIssue = { title: string; body: string; labels: string[] };
 
-// "@name" would notify that GitHub user, so a word joiner goes after every @.
+// "@name" in a title would read as a mention, so a word joiner goes after every @. Titles
+// are plain text, so nothing else in them links or notifies.
 function defuse(text: string): string {
   return text.replaceAll("@", "@⁠");
 }
 
-function quote(text: string): string {
+// GitHub doesn't wrap lines in a code block, so long ones are broken at spaces.
+function wrap(text: string, width = 80): string {
   return text
     .split("\n")
-    .map((line) => (line ? `> ${line}` : ">"))
+    .map((line) => {
+      const lines = [""];
+      for (const word of line.split(" ")) {
+        const last = lines.length - 1;
+        if (lines[last] && lines[last].length + word.length >= width) {
+          lines.push(word);
+        } else {
+          lines[last] = lines[last] ? `${lines[last]} ${word}` : word;
+        }
+      }
+      return lines.join("\n");
+    })
     .join("\n");
+}
+
+// GitHub renders nothing inside a code block: no mentions (not even &#64;name), references
+// to other repositories' issues, links, images or HTML. The fence is longer than any run of
+// backticks in the text, so the text can't close it early.
+function fenced(text: string): string {
+  const runs = text.match(/`+/g) ?? [];
+  const longest = Math.max(0, ...runs.map((run) => run.length));
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return `${fence}text\n${wrap(text)}\n${fence}`;
 }
 
 function pairOf(values: FeedbackValues): [string, string] | null {
@@ -195,12 +262,17 @@ export function feedbackIssue(values: FeedbackValues): FeedbackIssue {
   const title = `Combo feedback: ${subject}`;
   const body = [
     `**Combination:** ${combinationLine(values)}`,
-    `**From:** ${defuse(values.name) || "Anonymous"}`,
-    `**Contact:** ${defuse(values.contact) || "None given"}`,
     "",
-    "**Feedback:**",
+    "What the sender wrote, as plain text:",
     "",
-    quote(defuse(values.message)),
+    fenced(
+      [
+        `From: ${values.name || "Anonymous"}`,
+        `Contact: ${values.contact || "None given"}`,
+        "",
+        values.message,
+      ].join("\n"),
+    ),
     "",
     "---",
     "<sub>Sent with the combo feedback form at tripsit.me/combo/feedback, which needs no GitHub account. " +
@@ -266,15 +338,19 @@ export async function submitFeedback(
     address,
     now,
     token,
+    crossSite = false,
     fetchImpl,
   }: Readonly<{
     address: string;
     now: number;
     token: string | undefined;
+    crossSite?: boolean;
     fetchImpl?: typeof fetch;
   }>,
 ): Promise<SubmitResult> {
-  if (looksAutomated(fields, now)) return { kind: "sent", issue: null };
+  if (crossSite || looksAutomated(fields, now)) {
+    return { kind: "sent", issue: null };
+  }
   const values = feedbackValues(fields);
   const invalid = validationError(values);
   if (invalid) return { kind: "error", error: invalid, fallbackUrl: null };

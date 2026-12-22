@@ -11,8 +11,10 @@ import {
   createIssue,
   feedbackIssue,
   feedbackValues,
+  fromAnotherSite,
   looksAutomated,
   newIssueUrl,
+  rateKey,
   readForm,
   resetRateLimits,
   submitFeedback,
@@ -95,6 +97,14 @@ describe("the form's values", () => {
     expect(feedbackValues(form({}))).toEqual(values({ message: "" }));
   });
 
+  it("keeps the name and contact on one line each", () => {
+    expect(
+      feedbackValues(
+        form({ name: "Sam\n\n<!--", contact: "a\tb\r\nc", message: "x\ny" }),
+      ),
+    ).toMatchObject({ name: "Sam <!--", contact: "a b c", message: "x\ny" });
+  });
+
   it.each([
     [values({ message: "too short" }), "missing-message"],
     [values({ message: "x".repeat(LIMITS.message + 1) }), "too-long"],
@@ -127,6 +137,19 @@ describe("bot checks", () => {
   ])("treats %s as automated: %s", (_case, fields, automated) => {
     expect(looksAutomated(humanForm(fields), NOW)).toBe(automated);
   });
+
+  it.each([
+    [{ "sec-fetch-site": "same-origin" }, false],
+    [{ "sec-fetch-site": "none" }, false],
+    [{ "sec-fetch-site": "same-site" }, true],
+    [{ "sec-fetch-site": "cross-site" }, true],
+    [{ origin: "https://tripsit.me", host: "tripsit.me" }, false],
+    [{ origin: "https://evil.example", host: "tripsit.me" }, true],
+    [{ origin: "null", host: "tripsit.me" }, true],
+    [{}, false],
+  ])("says whether %o was posted from another site: %s", (headers, other) => {
+    expect(fromAnotherSite(request("", headers))).toBe(other);
+  });
 });
 
 describe("rate limits", () => {
@@ -140,6 +163,28 @@ describe("rate limits", () => {
     expect(allowSubmission("198.51.100.1", NOW + 60 * 60 * 1000 + 5)).toBe(
       true,
     );
+  });
+
+  it("counts an IPv6 visitor's whole /64 as one address", () => {
+    for (let i = 1; i <= 5; i += 1) {
+      expect(allowSubmission(`2001:db8:1:2::${i}`, NOW)).toBe(true);
+    }
+    expect(allowSubmission("2001:db8:1:2:ffff::9", NOW)).toBe(false);
+    expect(allowSubmission("2001:db8:1:3::1", NOW)).toBe(true);
+  });
+
+  it.each([
+    ["203.0.113.9", "203.0.113.9"],
+    // Documentation-range addresses; the rule doesn't recognise the IPv4-mapped form.
+    // eslint-disable-next-line sonarjs/no-hardcoded-ip
+    ["::ffff:203.0.113.9", "203.0.113.9"],
+    ["2001:db8:0:0:1::A", "2001:db8:0:0::/64"],
+    ["2001:db8::1", "2001:db8:0:0::/64"],
+    ["2001:db8::", "2001:db8:0:0::/64"],
+    ["2001:db8:0001:0002::6", "2001:db8:1:2::/64"],
+    ["unknown", "unknown"],
+  ])("keys %s as %s", (address, key) => {
+    expect(rateKey(address)).toBe(key);
   });
 
   it("allows thirty an hour from everyone together", () => {
@@ -211,10 +256,27 @@ describe("the issue", () => {
     expect(issue.body).toContain(
       "**Combination:** MDMA + SSRIs (currently rated Low Risk & Decrease)",
     );
-    expect(issue.body).toContain("**From:** Sam");
-    // No one on GitHub gets notified by an @ in someone's contact details.
-    expect(issue.body).toContain("**Contact:** sam@⁠example.org");
-    expect(issue.body).toContain("> MDMA and SSRIs should be rated higher.");
+    expect(issue.body).toContain(
+      "```text\nFrom: Sam\nContact: sam@example.org\n\nMDMA and SSRIs should be rated higher.\n```",
+    );
+  });
+
+  it("keeps what the sender wrote inert, inside a fence it can't close", () => {
+    const attack =
+      "&#64;octocat nodejs/node#1 https://github.com/nodejs/node/issues/2\n" +
+      "````\n<!-- ![x](https://example.org/x.png)";
+    const issue = feedbackIssue(values({ message: attack }));
+    const [before, inside, after] = issue.body.split(/^`````(?:text)?$/m);
+    expect(inside).toContain(attack);
+    expect(`${before}${after}`).not.toMatch(/octocat|nodejs|<!--|example\.org/);
+  });
+
+  it("wraps long lines, which GitHub wouldn't wrap in a code block", () => {
+    const message = Array.from({ length: 60 }, (_, i) => `word${i}`).join(" ");
+    const issue = feedbackIssue(values({ message }));
+    const inside = issue.body.split(/^```(?:text)?$/m)[1];
+    expect(inside.split("\n").every((line) => line.length <= 80)).toBe(true);
+    expect(issue.body.replaceAll("\n", " ")).toContain(message);
   });
 
   it("uses the start of the message as the title when no pair is given", () => {
@@ -227,9 +289,8 @@ describe("the issue", () => {
     expect(issue.title).toMatch(/^Combo feedback: @⁠everyone a+…$/);
     expect(issue.title.length).toBeLessThan(80);
     expect(issue.body).toContain("**Combination:** MDMA\n");
-    expect(issue.body).toContain("**From:** Anonymous");
-    expect(issue.body).toContain("**Contact:** None given");
-    expect(issue.body).toContain(">\n> second paragraph");
+    expect(issue.body).toContain("From: Anonymous\nContact: None given");
+    expect(issue.body).toContain("\n\nsecond paragraph\n```");
   });
 
   it("keeps a short first line whole and says when no combination is given", () => {
@@ -296,6 +357,20 @@ describe("a submission", () => {
       kind: "sent",
       issue: { number: 42, url: "https://github.com/TripSit/drugs/issues/42" },
     });
+  });
+
+  it("quietly drops one posted from another site", async () => {
+    const fetchImpl = github();
+    await expect(
+      submitFeedback(humanForm(), {
+        address: "198.51.100.1",
+        now: NOW,
+        token: "t",
+        crossSite: true,
+        fetchImpl,
+      }),
+    ).resolves.toEqual({ kind: "sent", issue: null });
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("quietly drops a bot's", async () => {
@@ -385,6 +460,22 @@ describe("the page", () => {
     await expect(getServerSideProps(context(request(body)))).resolves.toEqual({
       redirect: { destination: "/combo/feedback?sent=42", statusCode: 303 },
     });
+  });
+
+  it("drops a form another site posted, without telling it", async () => {
+    process.env.COMBO_FEEDBACK_GITHUB_TOKEN = "t";
+    const fetchSpy = jest
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(github());
+    const body = humanForm({ started: String(Date.now() - 60_000) }).toString();
+    const req = request(body, {
+      "content-type": "application/x-www-form-urlencoded",
+      "sec-fetch-site": "cross-site",
+    });
+    await expect(getServerSideProps(context(req))).resolves.toEqual({
+      redirect: { destination: "/combo/feedback?sent=0", statusCode: 303 },
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("sends a bot to the same thank-you page, without an issue", async () => {

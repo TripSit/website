@@ -13,7 +13,7 @@ test("hosts the current privacy policy with its local footer links", () => {
       name: "Viewing and deleting your information",
     }),
   ).toBeVisible();
-  expect(article.getByText("Last updated: 21 December 2026")).toBeVisible();
+  expect(article.getByText("Last updated: 22 December 2026")).toBeVisible();
   expect(
     article.getByRole("link", { name: "Reflect's privacy policy" }),
   ).toHaveAttribute("href", "/reflect/privacy");
@@ -210,6 +210,16 @@ test("limits direct messages and join checks to what the policy describes", () =
   );
   expect(article.getByText(/Replies to/).closest("li")).toHaveTextContent(
     /Replies to \/idose are visible only to you.*does not send you a copy by direct message/,
+  );
+});
+
+test("explains how TripBot finds a member's TripSit Learn courses", () => {
+  render(<PrivacyPage />);
+  const article = within(screen.getByRole("article"));
+  expect(
+    article.getByText(/TripSit Learn courses:/).closest("li"),
+  ).toHaveTextContent(
+    /uses your Discord ID to find your TripSit account.*stores your TripSit Learn username.*\/learn unlink removes the stored username/,
   );
 });
 

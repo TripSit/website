@@ -8,7 +8,7 @@ export default function PrivacyPage() {
       path="/tripbot/privacy"
       section={{ label: "TripBot", href: "/tripbot" }}
       description="What TripBot collects, how it uses and shares information, its retention and deletion limits, and how to contact TripSit about privacy."
-      updated="21 December 2026"
+      updated="22 December 2026"
     >
       <h2 id="TripSit's_Privacy_Policy">TripBot&apos;s Privacy Policy</h2>
       <p>
@@ -55,10 +55,19 @@ export default function PrivacyPage() {
           you a copy by direct message. Some features may involve sensitive
           personal information, including information about substance use. If
           you set a birthday, TripBot posts a birthday greeting that mentions
-          you in a server channel on that day. If you link an account on
-          TripSit&apos;s learning site, TripBot regularly checks it for
-          completed courses, gives you the matching Discord role, and sends you
-          a direct message. Course completions are not announced in the server.
+          you in a server channel on that day.
+        </li>
+        <li>
+          <strong>TripSit Learn courses:</strong> when you click the button to
+          become a helper or view your own <code>/learn profile</code>, TripBot
+          uses your Discord ID to find your TripSit account and the TripSit
+          Learn account that belongs to it, checks which courses you completed,
+          and stores your TripSit Learn username. While an account is linked,
+          TripBot regularly checks it for completed courses, gives you the
+          matching Discord role, and sends you a direct message. Course
+          completions are not announced in the server.{" "}
+          <code>/learn unlink</code> removes the stored username until you click
+          the button or view your own profile again.
         </li>
         <li>
           <strong>Community activity:</strong> reputation, engagement and

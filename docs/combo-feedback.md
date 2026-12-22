@@ -37,18 +37,28 @@ The code is in `src/pages/combo/feedback.tsx` and `src/utils/comboFeedback.serve
 - At most 5 issues an hour from one address (`CF-Connecting-IP`, then the first
   `X-Forwarded-For` hop; an IPv6 address counts as its whole /64) and 30 an hour overall.
   The limits are per server process.
-- None of this stops a determined script, which can leave the honeypot empty and send any
-  start time. The origin isn't locked to Cloudflare (Authenticated Origin Pulls is off), so
-  `CF-Connecting-IP` can be forged by anyone who reaches it directly. A Cloudflare challenge
-  or Turnstile on this page is what would stop scripts.
+- **"Verify you are human"** (Cloudflare Turnstile), when `TURNSTILE_SITE_KEY` and
+  `TURNSTILE_SECRET_KEY` are both set. The box sits above the button; most people see it
+  tick itself, some have to click it. The server checks every submission's token with
+  Cloudflare (`siteverify`) and wants the action `combo-feedback`, so a token solved for
+  another page can't be spent here. Tokens are single-use and last five minutes, and the box
+  renews them while the page is open, so slow writers aren't asked again. If Cloudflare says
+  no or can't be reached, the person keeps what they typed and gets the GitHub link.
+  Without JavaScript the box can't run, so the page says so and links to GitHub.
+- Without Turnstile, none of this stops a determined script, which can leave the honeypot
+  empty and send any start time. The origin isn't locked to Cloudflare (Authenticated
+  Origin Pulls is off), so `CF-Connecting-IP` can be forged by anyone who reaches it
+  directly; Turnstile doesn't depend on it.
 
 ## Configuration
 
-Set one **runtime, server-only** variable on the website container:
+Set these **runtime, server-only** variables on the website container:
 
 | Variable | Value |
 | --- | --- |
 | `COMBO_FEEDBACK_GITHUB_TOKEN` | A token that can create issues in TripSit/drugs |
+| `TURNSTILE_SITE_KEY` | The Turnstile widget's site key (public, but passed at runtime) |
+| `TURNSTILE_SECRET_KEY` | The same widget's secret key |
 
 A fine-grained personal access token limited to the TripSit/drugs repository with
 **Issues: Read and write** is enough. Issues are created under the token owner's name, so a
@@ -60,7 +70,15 @@ compose files and env files live in TripSit/live and need the same line:
 
 ```yaml
       COMBO_FEEDBACK_GITHUB_TOKEN: ${COMBO_FEEDBACK_GITHUB_TOKEN:-}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
 ```
+
+For the Turnstile keys: Cloudflare dashboard → **Turnstile** → **Add widget**, widget mode
+**Managed**, hostnames `tripsit.me` and `tripsit.io`. Copy the site key and secret key. For a
+local test, Cloudflare's test keys work on any hostname: site key `1x00000000000000000000AA`
+with secret `1x0000000000000000000000000000000AA` (always passes) or
+`2x0000000000000000000000000000000AA` (always fails).
 
 Without the token the form still works for people: it explains that it can't send right
 now and offers GitHub's new-issue page, filled in with their feedback. The same happens if

@@ -1,7 +1,10 @@
 import type { IncomingMessage } from "node:http";
 import { isIP } from "node:net";
 import { RISK, getCombo } from "../components/comboChecker/comboData";
-import { LIMITS } from "../components/comboChecker/comboFeedbackLimits";
+import {
+  HUMAN_CHECK_ACTION,
+  LIMITS,
+} from "../components/comboChecker/comboFeedbackLimits";
 import { substanceFromSlug } from "../components/comboChecker/comboLinks";
 
 // Combo chart feedback (#196). The form at /combo/feedback needs no login: the server files
@@ -30,6 +33,7 @@ export type FeedbackError =
   | "too-long"
   | "same-substance"
   | "rate-limited"
+  | "not-verified"
   | "not-configured"
   | "github-failed";
 
@@ -326,6 +330,42 @@ export async function createIssue(
   return { number: data.number, url: data.html_url };
 }
 
+/* ---- The "Verify you are human" check ---- */
+
+const SITEVERIFY_URL =
+  "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+
+// Cloudflare Turnstile. The widget's token means nothing until Cloudflare confirms it here,
+// since anyone can post any string. Tokens are single-use and last five minutes; the widget
+// renews them while the page is open, so slow writers aren't asked again.
+export async function passedHumanCheck(
+  token: string,
+  secret: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  if (!token || token.length > 2048) return false;
+  try {
+    const response = await fetchImpl(SITEVERIFY_URL, {
+      method: "POST",
+      body: new URLSearchParams({ secret, response: token }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const data = (await response.json()) as {
+      success?: unknown;
+      action?: unknown;
+      metadata?: { result_with_testing_key?: unknown };
+    };
+    // Cloudflare's test keys answer without an action. Only a test secret gets that flag.
+    const testing = data.metadata?.result_with_testing_key === true;
+    return (
+      data.success === true && (data.action === HUMAN_CHECK_ACTION || testing)
+    );
+  } catch (error) {
+    console.error("Combo feedback: couldn't reach Turnstile", error);
+    return false;
+  }
+}
+
 export type SubmitResult =
   | { kind: "sent"; issue: CreatedIssue | null }
   | { kind: "error"; error: FeedbackError; fallbackUrl: string | null };
@@ -339,12 +379,15 @@ export async function submitFeedback(
     now,
     token,
     crossSite = false,
+    turnstileSecret,
     fetchImpl,
   }: Readonly<{
     address: string;
     now: number;
     token: string | undefined;
     crossSite?: boolean;
+    // Set when the page shows the "Verify you are human" box; then every submission needs it.
+    turnstileSecret?: string;
     fetchImpl?: typeof fetch;
   }>,
 ): Promise<SubmitResult> {
@@ -357,6 +400,16 @@ export async function submitFeedback(
   const issue = feedbackIssue(values);
   const fallbackUrl = newIssueUrl(issue);
   if (!token) return { kind: "error", error: "not-configured", fallbackUrl };
+  if (
+    turnstileSecret &&
+    !(await passedHumanCheck(
+      fields.get("cf-turnstile-response") ?? "",
+      turnstileSecret,
+      fetchImpl,
+    ))
+  ) {
+    return { kind: "error", error: "not-verified", fallbackUrl };
+  }
   if (!allowSubmission(address, now)) {
     return { kind: "error", error: "rate-limited", fallbackUrl };
   }

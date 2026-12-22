@@ -14,6 +14,7 @@ import {
   fromAnotherSite,
   looksAutomated,
   newIssueUrl,
+  passedHumanCheck,
   rateKey,
   readForm,
   resetRateLimits,
@@ -342,6 +343,99 @@ describe("the issue", () => {
   });
 });
 
+// Cloudflare's siteverify answers with `verdict`; GitHub as `github` does.
+const withTurnstile = (
+  verdict: unknown = { success: true, action: "combo-feedback" },
+) =>
+  jest.fn(async (url: string | URL) =>
+    String(url).startsWith("https://challenges.cloudflare.com/")
+      ? new Response(JSON.stringify(verdict))
+      : github()(String(url)),
+  ) as unknown as typeof fetch;
+
+describe("the human check", () => {
+  it("asks Cloudflare, and wants this form's action", async () => {
+    const fetchImpl = withTurnstile();
+    await expect(passedHumanCheck("tok", "secret", fetchImpl)).resolves.toBe(
+      true,
+    );
+    const [url, init] = jest.mocked(fetchImpl).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe(
+      "https://challenges.cloudflare.com/turnstile/v0/siteverify",
+    );
+    expect(Object.fromEntries(init.body as URLSearchParams)).toEqual({
+      secret: "secret",
+      response: "tok",
+    });
+  });
+
+  it.each([
+    ["a failed check", { success: false }],
+    ["a token from another page", { success: true, action: "webchat" }],
+    ["a token with no action", { success: true }],
+  ])("refuses %s", async (_case, verdict) => {
+    await expect(
+      passedHumanCheck("tok", "s", withTurnstile(verdict)),
+    ).resolves.toBe(false);
+  });
+
+  it("accepts Cloudflare's test keys, which send no action", async () => {
+    // What siteverify returns for the always-pass test secret.
+    const verdict = {
+      success: true,
+      hostname: "example.com",
+      metadata: { result_with_testing_key: true },
+    };
+    await expect(
+      passedHumanCheck("XXXX.DUMMY.TOKEN.XXXX", "s", withTurnstile(verdict)),
+    ).resolves.toBe(true);
+  });
+
+  it("refuses a missing or oversized token without asking", async () => {
+    const fetchImpl = withTurnstile();
+    await expect(passedHumanCheck("", "s", fetchImpl)).resolves.toBe(false);
+    await expect(
+      passedHumanCheck("x".repeat(2049), "s", fetchImpl),
+    ).resolves.toBe(false);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("refuses when Cloudflare can't be reached", async () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => {});
+    const down = jest.fn(async () => {
+      throw new Error("offline");
+    }) as unknown as typeof fetch;
+    await expect(passedHumanCheck("tok", "s", down)).resolves.toBe(false);
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("is needed for every submission once it's switched on", async () => {
+    const send = (fields: URLSearchParams, fetchImpl: typeof fetch) =>
+      submitFeedback(fields, {
+        address: "198.51.100.1",
+        now: NOW,
+        token: "t",
+        turnstileSecret: "s",
+        fetchImpl,
+      });
+    const unticked = await send(humanForm(), withTurnstile());
+    expect(unticked).toMatchObject({ kind: "error", error: "not-verified" });
+    expect(unticked.kind === "error" && unticked.fallbackUrl).toMatch(
+      /^https:\/\/github\.com\//,
+    );
+    await expect(
+      send(humanForm({ "cf-turnstile-response": "tok" }), withTurnstile()),
+    ).resolves.toEqual({
+      kind: "sent",
+      issue: { number: 42, url: "https://github.com/TripSit/drugs/issues/42" },
+    });
+  });
+});
+
 describe("a submission", () => {
   // An empty token string means "not configured", as an unset variable does.
   const send = (fields: URLSearchParams, token = "t", fetchImpl = github()) =>
@@ -424,6 +518,8 @@ describe("the page", () => {
 
   afterEach(() => {
     delete process.env.COMBO_FEEDBACK_GITHUB_TOKEN;
+    delete process.env.TURNSTILE_SITE_KEY;
+    delete process.env.TURNSTILE_SECRET_KEY;
     jest.restoreAllMocks();
   });
 
@@ -510,6 +606,39 @@ describe("the page", () => {
         values: { name: "Sam" },
       },
     });
+  });
+
+  it("shows the human check only when both Turnstile keys are set", async () => {
+    process.env.TURNSTILE_SITE_KEY = "site-key";
+    await expect(get()).resolves.toMatchObject({
+      props: { humanCheckKey: null },
+    });
+    process.env.TURNSTILE_SECRET_KEY = "secret-key";
+    await expect(get()).resolves.toMatchObject({
+      props: { humanCheckKey: "site-key" },
+    });
+  });
+
+  it("refuses a form sent without the human check, keeping what was typed", async () => {
+    process.env.COMBO_FEEDBACK_GITHUB_TOKEN = "t";
+    process.env.TURNSTILE_SITE_KEY = "site-key";
+    process.env.TURNSTILE_SECRET_KEY = "secret-key";
+    const fetchSpy = jest.spyOn(globalThis, "fetch");
+    const body = humanForm({
+      started: String(Date.now() - 60_000),
+      name: "Sam",
+    }).toString();
+    await expect(
+      getServerSideProps(context(request(body))),
+    ).resolves.toMatchObject({
+      props: {
+        status: "error",
+        error: "not-verified",
+        values: { name: "Sam" },
+        humanCheckKey: "site-key",
+      },
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("refuses a body it can't read", async () => {

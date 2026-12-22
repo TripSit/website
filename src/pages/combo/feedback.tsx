@@ -1,11 +1,17 @@
 import type { GetServerSideProps } from "next";
 import Link from "next/link";
+import Script from "next/script";
+import { useEffect, useRef } from "react";
 import Head from "../../components/Head";
 import ComboFrame from "../../components/comboChecker/ComboFrame";
 import styles from "../../components/comboChecker/comboChecker.module.css";
 import { SUBSTANCES } from "../../components/comboChecker/comboData";
 import { substanceSlug } from "../../components/comboChecker/comboLinks";
-import { LIMITS } from "../../components/comboChecker/comboFeedbackLimits";
+import {
+  HUMAN_CHECK_ACTION,
+  LIMITS,
+} from "../../components/comboChecker/comboFeedbackLimits";
+import { currentTheme } from "../../utils/theme";
 import {
   EMPTY_VALUES,
   clientAddress,
@@ -31,6 +37,8 @@ type Props = {
   options: Option[];
   started: number;
   fallbackUrl: string | null;
+  // Turnstile's public site key, when the "Verify you are human" box is switched on.
+  humanCheckKey: string | null;
 };
 
 const PATH = "/combo/feedback";
@@ -40,6 +48,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
   query,
 }) => {
   const now = Date.now();
+  // Both keys, or the box stays off: a box the server can't check would only get in the way.
+  const siteKey = process.env.TURNSTILE_SITE_KEY;
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  const humanCheck = siteKey && secret ? { siteKey, secret } : null;
   const options = SUBSTANCES.map((name) => ({
     slug: substanceSlug(name),
     name,
@@ -52,6 +64,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     options,
     started: now,
     fallbackUrl: null,
+    humanCheckKey: humanCheck?.siteKey ?? null,
   };
 
   if (req.method === "POST") {
@@ -64,6 +77,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
       now,
       token: process.env.COMBO_FEEDBACK_GITHUB_TOKEN,
       crossSite: fromAnotherSite(req),
+      turnstileSecret: humanCheck?.secret,
     });
     if (result.kind === "sent") {
       // Post/Redirect/Get, so reloading the thank-you page doesn't send it twice.
@@ -113,10 +127,61 @@ const ERRORS: Record<FeedbackError, string> = {
   "rate-limited":
     "We've had a lot of feedback in the last hour, so we can't send yours from here right now.",
   "not-configured": "We can't send feedback from this site at the moment.",
+  "not-verified":
+    "We couldn't confirm you're human. Tick “Verify you are human” and send it again.",
   "github-failed": "Something went wrong sending your feedback to GitHub.",
 };
 
 const DRUGS_ISSUES = "https://github.com/TripSit/drugs/issues";
+
+type Turnstile = {
+  render: (box: HTMLElement, options: Record<string, string>) => string;
+  remove: (widget: string) => void;
+};
+const turnstile = () =>
+  (globalThis as { turnstile?: Turnstile }).turnstile ?? null;
+
+// Cloudflare Turnstile's "Verify you are human" box, checked by the server on every send. It
+// adds a cf-turnstile-response field to the form. onReady runs again after a client-side
+// navigation back to this page, so the box is drawn each time the page mounts.
+function HumanCheck({ siteKey }: Readonly<{ siteKey: string }>) {
+  const box = useRef<HTMLDivElement>(null);
+  const widget = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (widget.current) turnstile()?.remove(widget.current);
+      widget.current = null;
+    },
+    [],
+  );
+  return (
+    <div className={styles.formField}>
+      <div ref={box} />
+      <noscript>
+        <p className={styles.formHint}>
+          The &ldquo;Verify you are human&rdquo; check needs JavaScript. Without
+          it, you can{" "}
+          <a href={`${DRUGS_ISSUES}/new?labels=combination`}>
+            post your feedback on GitHub
+          </a>{" "}
+          instead.
+        </p>
+      </noscript>
+      <Script
+        src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+        onReady={() => {
+          const api = turnstile();
+          if (!api || !box.current || widget.current) return;
+          widget.current = api.render(box.current, {
+            sitekey: siteKey,
+            action: HUMAN_CHECK_ACTION,
+            theme: currentTheme(),
+          });
+        }}
+      />
+    </div>
+  );
+}
 
 function SubstanceSelect({
   name,
@@ -179,6 +244,7 @@ export default function ComboFeedbackPage({
   options,
   started,
   fallbackUrl,
+  humanCheckKey,
 }: Readonly<Props>) {
   return (
     <>
@@ -308,6 +374,8 @@ export default function ComboFeedbackPage({
                   reply.
                 </p>
               </div>
+
+              {humanCheckKey ? <HumanCheck siteKey={humanCheckKey} /> : null}
 
               <p className={styles.formNotice}>
                 <strong>Everything you send is public.</strong> It&apos;s posted

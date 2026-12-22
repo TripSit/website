@@ -26,6 +26,7 @@ const props = (overrides: Partial<Props> = {}): Props => ({
   ],
   started: 1_800_000_000_000,
   fallbackUrl: null,
+  humanCheckKey: null,
   ...overrides,
 });
 
@@ -90,6 +91,39 @@ test("explains what went wrong and offers GitHub instead", () => {
   );
   expect(screen.getByLabelText("Your feedback")).toHaveValue("Keep my words");
   expect(screen.getByLabelText("Your name (optional)")).toHaveValue("Sam");
+});
+
+test("shows the human check, with a way round it without JavaScript, only when it's on", () => {
+  const { container, rerender } = render(<ComboFeedbackPage {...props()} />);
+  expect(container.querySelector("noscript")).toBeNull();
+  rerender(<ComboFeedbackPage {...props({ humanCheckKey: "site-key" })} />);
+  const form = container.querySelector("form");
+  const noscript = form?.querySelector("noscript");
+  expect(noscript).not.toBeNull();
+  // The box sits before the public notice and the send button.
+  expect(
+    noscript?.compareDocumentPosition(
+      screen.getByRole("button", { name: "Send feedback" }),
+    ),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+test("asks the sender to tick the box when the check failed", () => {
+  render(
+    <ComboFeedbackPage
+      {...props({
+        status: "error",
+        error: "not-verified",
+        humanCheckKey: "site-key",
+        fallbackUrl: "https://github.com/TripSit/drugs/issues/new?title=x",
+      })}
+    />,
+  );
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent("Tick “Verify you are human”");
+  expect(
+    within(alert).getByRole("link", { name: "post it on GitHub yourself" }),
+  ).toBeVisible();
 });
 
 test("a problem the person can fix has no GitHub link", () => {

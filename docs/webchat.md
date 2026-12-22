@@ -130,6 +130,9 @@ and WidgetBot-only mode show a disclosure before loading the embed. Only
 the page is left. The generated per-tab identity is separate from the private
 intake. No private answers or messages are copied. In normal mode **Retry
 private chat** checks the private session again without resending intake.
+Once joined, **Open chat in a new tab** opens the same channel as the same guest
+on WidgetBot's own site. Browsers that block third-party cookies (a Firefox
+custom setting, for example) stop the embed from logging in; its own tab works.
 The offer appears in the following cases.
 
 - TripBot can't be reached when the page loads: no answer within 8 seconds, a

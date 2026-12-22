@@ -29,8 +29,17 @@ const parameters =
     : {
         server: "960606557622657026",
         channel: "1052634176161054782",
+        shard: "https://e.widgetbot.io",
         className: "widgetbot",
       };
+
+/** The same chat and guest as a page of its own, where its storage isn't third-party. Browser only. */
+export function widgetBotUrl() {
+  const { shard, server, channel } = parameters;
+  const { username, avatar } = getWebchatGuest();
+  const guest = new URLSearchParams({ username, avatar });
+  return `${shard}/channels/${server}/${channel}/?${guest}`;
+}
 
 const WidgetBotChat = () => <WidgetBot {...parameters} />;
 

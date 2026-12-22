@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { Tooltip } from "@mui/material";
 import { getLoginUrl, getPostLogoutUrl } from "@/utils/keycloak";
 import { getValidAccessToken } from "@/utils/keycloakSession";
+import { checkTeamAccess } from "@/utils/team";
 import { BiBoxArrowRight, BiPersonFill } from "./icons";
 
 const GUEST_AVATAR_PATH = "/assets/img/guest.png";
@@ -29,6 +31,7 @@ function safeAvatarUrl(value: unknown): string {
 const ProfileButton: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
+  const [isTeamMember, setIsTeamMember] = useState<boolean>(false);
   const [avatarUrl, setAvatarUrl] = useState<string>(GUEST_AVATAR_PATH);
   const [isLoadingAvatar, setIsLoadingAvatar] = useState<boolean>(false);
   const [loginFailed, setLoginFailed] = useState(false);
@@ -147,9 +150,20 @@ const ProfileButton: React.FC = () => {
     globalThis.location.href = logoutUrl;
   };
 
+  // Only decides whether to show the link; /team checks the role itself
+  const updateTeamLink = async () => {
+    try {
+      const token = await getValidAccessToken();
+      setIsTeamMember(token !== null && (await checkTeamAccess(token)));
+    } catch {
+      setIsTeamMember(false);
+    }
+  };
+
   const toggleDropdown = () => {
     if (isLoggedIn) {
       setIsDropdownOpen(!isDropdownOpen);
+      if (!isDropdownOpen) void updateTeamLink();
     } else {
       void handleLogin();
     }
@@ -196,6 +210,16 @@ const ProfileButton: React.FC = () => {
           className="absolute right-0 top-full z-50 mt-2 min-w-32 overflow-hidden rounded-xl bg-surface p-1 shadow-2xl shadow-night/60"
           style={{ border: "1px solid var(--color-line)" }}
         >
+          {isTeamMember && (
+            <Link
+              href="/team"
+              className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm text-ink transition hover:bg-violet/15 hover:text-cyan"
+              onClick={() => setIsDropdownOpen(false)}
+            >
+              <BiPersonFill />
+              Team
+            </Link>
+          )}
           <button
             className="flex w-full cursor-pointer appearance-none items-center gap-2 rounded-lg px-4 py-2 text-left text-sm text-ink transition hover:bg-violet/15 hover:text-cyan"
             onClick={handleLogout}

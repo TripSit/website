@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import ProfileButton from "../ProfileButton";
 import { getLoginUrl } from "@/utils/keycloak";
 
@@ -234,3 +240,33 @@ test.each(["HTTP error", "network error"])(
     );
   },
 );
+
+test.each([
+  ["a member", reply({ isTeamMember: true }), true],
+  ["a non-member", reply({ isTeamMember: false }), false],
+  ["a failed check", reply({}, false), false],
+])("account menu Team link for %s", async (_who, membership, shown) => {
+  sessionStorage.setItem("kc_token", validToken());
+  fetchMock.mockImplementation(async (url: string) =>
+    url === "/api/v2/users/team"
+      ? membership
+      : reply({ avatarUrl: "/avatar.png" }),
+  );
+  render(<ProfileButton />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  });
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/v2/users/team",
+    expect.anything(),
+  );
+  if (!shown) {
+    expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
+    return;
+  }
+  const link = screen.getByRole("link", { name: "Team" });
+  expect(link).toHaveAttribute("href", "/team");
+  link.addEventListener("click", (event) => event.preventDefault());
+  fireEvent.click(link);
+  expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
+});

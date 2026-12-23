@@ -47,7 +47,7 @@
     "axios": "^1.22.0",
     "date-fns": "^4.4.0",
     "discord-api-types": "^0.38.64",
-    "markdown-it": "^15.1.0",
+    "markdown-it": "^15.1.1",
     "material-react-table": "^3.2.1",
     "next": "^16.5.3",
     "particles-bg": "^2.5.5",

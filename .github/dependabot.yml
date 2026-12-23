@@ -45,3 +45,14 @@ updates:
       codeql:
         patterns:
           - "github/codeql-action*"
+
+  # The Dockerfile's Node image. See the comment there for why it is pinned.
+  - package-ecosystem: "docker"
+    directory: "/"
+    target-branch: "uat"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # A new Node major has to change .nvmrc too, so CI tests the version production runs.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]

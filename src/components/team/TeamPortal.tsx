@@ -37,6 +37,11 @@ export const moderatorPages = [
     label: "Appeal review",
     blurb: "Ban appeals waiting for a moderator's decision.",
   },
+  {
+    href: "/team/moderation",
+    label: "Moderation log",
+    blurb: "Recent warnings, timeouts, kicks, bans and reports.",
+  },
 ];
 
 const accessMessages: Record<Exclude<TeamAccess, "authorized">, string> = {

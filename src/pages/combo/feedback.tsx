@@ -22,6 +22,7 @@ import {
   type FeedbackError,
   type FeedbackValues,
 } from "../../utils/comboFeedback.server";
+import { feedbackEnabled } from "../../utils/comboFeedbackSwitch.server";
 
 // Combo chart feedback (#196). A plain HTML form that posts back to this page, so it works
 // without JavaScript and needs no /api route (TripBot's router takes /api on this host). The
@@ -30,7 +31,7 @@ import {
 type Option = { slug: string; name: string };
 
 type Props = {
-  status: "form" | "sent" | "error";
+  status: "form" | "sent" | "error" | "closed";
   error: FeedbackError | null;
   issueNumber: number | null;
   values: FeedbackValues;
@@ -77,6 +78,7 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
       now,
       token: process.env.COMBO_FEEDBACK_GITHUB_TOKEN,
       crossSite: fromAnotherSite(req),
+      closed: !(await feedbackEnabled(now)),
       turnstileSecret: humanCheck?.secret,
     });
     if (result.kind === "sent") {
@@ -110,6 +112,10 @@ export const getServerSideProps: GetServerSideProps<Props> = async ({
     };
   }
 
+  if (!(await feedbackEnabled(now))) {
+    return { props: { ...base, status: "closed" } };
+  }
+
   // Coming from a pair's page: /combo/feedback?first=mdma&second=ssris.
   const prefill = new URLSearchParams();
   for (const key of ["first", "second"] as const) {
@@ -127,6 +133,7 @@ const ERRORS: Record<FeedbackError, string> = {
   "rate-limited":
     "We've had a lot of feedback in the last hour, so we can't send yours from here right now.",
   "not-configured": "We can't send feedback from this site at the moment.",
+  closed: "Combo chart feedback is switched off at the moment.",
   "not-verified":
     "We couldn't confirm you're human. Tick “Verify you are human” and send it again.",
   "github-failed": "Something went wrong sending your feedback to GitHub.",
@@ -236,6 +243,18 @@ function Sent({ issueNumber }: Readonly<{ issueNumber: number | null }>) {
   );
 }
 
+function Closed() {
+  return (
+    <p className={styles.formNotice}>
+      <strong>{ERRORS.closed}</strong> Please try again later, or{" "}
+      <a href={`${DRUGS_ISSUES}/new?labels=combination`}>
+        post your feedback on GitHub
+      </a>{" "}
+      (you&apos;ll need a GitHub account).
+    </p>
+  );
+}
+
 export default function ComboFeedbackPage({
   status,
   error,
@@ -268,9 +287,9 @@ export default function ComboFeedbackPage({
             don&apos;t need an account.
           </p>
 
-          {status === "sent" ? (
-            <Sent issueNumber={issueNumber} />
-          ) : (
+          {status === "sent" ? <Sent issueNumber={issueNumber} /> : null}
+          {status === "closed" ? <Closed /> : null}
+          {status === "form" || status === "error" ? (
             <form method="post" action={PATH} className={styles.form}>
               {error ? (
                 <p role="alert" className={styles.formError}>
@@ -392,7 +411,7 @@ export default function ComboFeedbackPage({
                 Send feedback
               </button>
             </form>
-          )}
+          ) : null}
         </main>
       </ComboFrame>
     </>

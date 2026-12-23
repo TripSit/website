@@ -35,6 +35,7 @@ export type FeedbackError =
   | "rate-limited"
   | "not-verified"
   | "not-configured"
+  | "closed"
   | "github-failed";
 
 export const EMPTY_VALUES: FeedbackValues = {
@@ -379,6 +380,7 @@ export async function submitFeedback(
     now,
     token,
     crossSite = false,
+    closed = false,
     turnstileSecret,
     fetchImpl,
   }: Readonly<{
@@ -386,6 +388,8 @@ export async function submitFeedback(
     now: number;
     token: string | undefined;
     crossSite?: boolean;
+    // The team has switched the form off (comboFeedbackSwitch.server.ts).
+    closed?: boolean;
     // Set when the page shows the "Verify you are human" box; then every submission needs it.
     turnstileSecret?: string;
     fetchImpl?: typeof fetch;
@@ -399,6 +403,7 @@ export async function submitFeedback(
   if (invalid) return { kind: "error", error: invalid, fallbackUrl: null };
   const issue = feedbackIssue(values);
   const fallbackUrl = newIssueUrl(issue);
+  if (closed) return { kind: "error", error: "closed", fallbackUrl };
   if (!token) return { kind: "error", error: "not-configured", fallbackUrl };
   if (
     turnstileSecret &&

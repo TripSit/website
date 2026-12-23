@@ -22,6 +22,11 @@ import {
   validationError,
   type FeedbackValues,
 } from "../comboFeedback.server";
+import { feedbackEnabled } from "../comboFeedbackSwitch.server";
+
+jest.mock("../comboFeedbackSwitch.server", () => ({
+  feedbackEnabled: jest.fn(async () => true),
+}));
 
 const NOW = 1_800_000_000_000;
 
@@ -636,6 +641,30 @@ describe("the page", () => {
         error: "not-verified",
         values: { name: "Sam" },
         humanCheckKey: "site-key",
+      },
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows no form, and files nothing, while the team has it switched off", async () => {
+    process.env.COMBO_FEEDBACK_GITHUB_TOKEN = "t";
+    const fetchSpy = jest.spyOn(globalThis, "fetch");
+    jest.mocked(feedbackEnabled).mockResolvedValueOnce(false);
+    await expect(get()).resolves.toMatchObject({ props: { status: "closed" } });
+
+    jest.mocked(feedbackEnabled).mockResolvedValueOnce(false);
+    const body = humanForm({
+      started: String(Date.now() - 60_000),
+      name: "Sam",
+    }).toString();
+    await expect(
+      getServerSideProps(context(request(body))),
+    ).resolves.toMatchObject({
+      props: {
+        status: "error",
+        error: "closed",
+        values: { name: "Sam" },
+        fallbackUrl: expect.stringContaining("github.com/TripSit/drugs"),
       },
     });
     expect(fetchSpy).not.toHaveBeenCalled();

@@ -137,6 +137,17 @@ test("a problem the person can fix has no GitHub link", () => {
   expect(within(alert).queryByRole("link")).toBeNull();
 });
 
+test("says it's switched off and offers GitHub, with no form", () => {
+  const { container } = render(
+    <ComboFeedbackPage {...props({ status: "closed" })} />,
+  );
+  expect(screen.getByText(/feedback is switched off/)).toBeVisible();
+  expect(
+    screen.getByRole("link", { name: "post your feedback on GitHub" }),
+  ).toBeVisible();
+  expect(container.querySelector("form")).toBeNull();
+});
+
 test("thanks the sender and links the new issue", () => {
   const { container } = render(
     <ComboFeedbackPage {...props({ status: "sent", issueNumber: 42 })} />,

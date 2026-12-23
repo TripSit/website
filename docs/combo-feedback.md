@@ -25,6 +25,19 @@ GitHub account (#196). The checker's "Suggest a correction" link and each pair p
 
 The code is in `src/pages/combo/feedback.tsx` and `src/utils/comboFeedback.server.ts`.
 
+## Off switch
+
+Anyone on the team can close the form from Discord with TripBot's `/team combo_feedback
+state:Off`, and open it again with `state:On`. The page then says feedback is switched off and
+links to GitHub, and the server refuses submissions, including from a form that was already
+open (the sender keeps what they typed and gets the GitHub link).
+
+The server reads the switch from TripBot's `/api/v2/combo-feedback` at most every 15 seconds,
+at `TRIPBOT_API_URL` or, if that's unset, the site's own domain. If TripBot can't be reached,
+the last known state stands; a website server that has never reached it leaves the form open.
+If TripBot is down and the form has to close, unset `COMBO_FEEDBACK_GITHUB_TOKEN` and recreate
+the website container. The code is in `src/utils/comboFeedbackSwitch.server.ts`.
+
 ## Spam
 
 - A honeypot field (`website`) that people never see, and a minimum of 3 seconds between

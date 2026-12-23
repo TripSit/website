@@ -28,6 +28,18 @@ function safeAvatarUrl(value: unknown): string {
   return GUEST_AVATAR_PATH;
 }
 
+// Remembers a member for the rest of the login, so later pages show the link at once.
+// It only decides whether to show the link; /team checks the role itself.
+const TEAM_MEMBER_KEY = "kc_team_member";
+
+async function loadTeamMembership(): Promise<boolean> {
+  const token = await getValidAccessToken();
+  const isMember = token !== null && (await checkTeamAccess(token));
+  if (isMember) sessionStorage.setItem(TEAM_MEMBER_KEY, "true");
+  else sessionStorage.removeItem(TEAM_MEMBER_KEY);
+  return isMember;
+}
+
 const ProfileButton: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
@@ -103,6 +115,22 @@ const ProfileButton: React.FC = () => {
     if (isLoggedIn) void fetchAvatar();
   }, [isLoggedIn]);
 
+  // Look up the team role before the menu is opened, so the link doesn't pop in late
+  useEffect(() => {
+    const showTeamLink = async () => {
+      try {
+        setIsTeamMember(
+          sessionStorage.getItem(TEAM_MEMBER_KEY) !== null ||
+            (await loadTeamMembership()),
+        );
+      } catch {
+        // Couldn't check; opening the menu tries again
+      }
+    };
+
+    if (isLoggedIn) void showTeamLink();
+  }, [isLoggedIn]);
+
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -136,6 +164,7 @@ const ProfileButton: React.FC = () => {
     sessionStorage.removeItem("kc_token");
     sessionStorage.removeItem("kc_refresh_token");
     sessionStorage.removeItem("kc_id_token");
+    sessionStorage.removeItem(TEAM_MEMBER_KEY);
 
     // Reset avatar
     setAvatarUrl(GUEST_AVATAR_PATH);
@@ -150,20 +179,19 @@ const ProfileButton: React.FC = () => {
     globalThis.location.href = logoutUrl;
   };
 
-  // Only decides whether to show the link; /team checks the role itself
-  const updateTeamLink = async () => {
+  // Picks up a role that was added or removed since the last check
+  const recheckTeamLink = async () => {
     try {
-      const token = await getValidAccessToken();
-      setIsTeamMember(token !== null && (await checkTeamAccess(token)));
+      setIsTeamMember(await loadTeamMembership());
     } catch {
-      setIsTeamMember(false);
+      // Couldn't check, so leave the link as it is
     }
   };
 
   const toggleDropdown = () => {
     if (isLoggedIn) {
       setIsDropdownOpen(!isDropdownOpen);
-      if (!isDropdownOpen) void updateTeamLink();
+      if (!isDropdownOpen) void recheckTeamLink();
     } else {
       void handleLogin();
     }

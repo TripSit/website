@@ -9,8 +9,9 @@ Members go to the existing /team portal. Its separate server session and
 live membership gate remain in charge of access to the agreement, terms, and
 pad. Keycloak SSO handles the portal's sign-in handoff. Non-members continue to
 the appeal page. If membership verification fails, appeals remain available.
-The account menu shows members a Team link, running the same check each time it
-is opened.
+The account menu shows members a Team link. The same check runs when a page
+loads, so the link is ready before the menu opens, and again each time the menu
+opens. A member is remembered in sessionStorage until logout or session expiry.
 
 Deploy the TripBot endpoint before or together with the website. No new
 environment variables, database migrations, callback registrations, or Discord

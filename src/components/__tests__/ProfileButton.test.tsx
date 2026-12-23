@@ -92,8 +92,9 @@ test("refreshes an expired token before fetching the avatar", async () => {
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     "/api/v2/keycloak/refresh",
     "/api/v2/users/avatar",
+    "/api/v2/users/team",
   ]);
-  expect(fetchMock).toHaveBeenLastCalledWith("/api/v2/users/avatar", {
+  expect(fetchMock).toHaveBeenCalledWith("/api/v2/users/avatar", {
     headers: {
       Authorization: `Bearer ${refreshed}`,
       "Content-Type": "application/json",
@@ -241,32 +242,88 @@ test.each(["HTTP error", "network error"])(
   },
 );
 
-test.each([
-  ["a member", reply({ isTeamMember: true }), true],
-  ["a non-member", reply({ isTeamMember: false }), false],
-  ["a failed check", reply({}, false), false],
-])("account menu Team link for %s", async (_who, membership, shown) => {
-  sessionStorage.setItem("kc_token", validToken());
-  fetchMock.mockImplementation(async (url: string) =>
-    url === "/api/v2/users/team"
-      ? membership
-      : reply({ avatarUrl: "/avatar.png" }),
-  );
-  render(<ProfileButton />);
-  await act(async () => {
+describe("Team link", () => {
+  const teamChecks = () =>
+    fetchMock.mock.calls.filter(([url]) => url === "/api/v2/users/team");
+  const mockMembership = (membership: ReturnType<typeof reply>) =>
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/v2/users/team"
+        ? membership
+        : reply({ avatarUrl: "/avatar.png" }),
+    );
+  const teamLink = () => screen.queryByRole("link", { name: "Team" });
+  const openMenu = () =>
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
+  const renderLoggedIn = async () => {
+    const view = render(<ProfileButton />);
+    await act(async () => {});
+    return view;
+  };
+
+  beforeEach(() => sessionStorage.setItem("kc_token", validToken()));
+
+  test("is ready for a member as soon as the menu opens", async () => {
+    mockMembership(reply({ isTeamMember: true }));
+    await renderLoggedIn();
+    expect(teamChecks()).toHaveLength(1);
+    openMenu();
+    // No waiting here: the page load already checked
+    const link = screen.getByRole("link", { name: "Team" });
+    expect(link).toHaveAttribute("href", "/team");
+    link.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(link);
+    expect(teamLink()).toBeNull();
+    await act(async () => {});
   });
-  expect(fetchMock).toHaveBeenCalledWith(
-    "/api/v2/users/team",
-    expect.anything(),
-  );
-  if (!shown) {
-    expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
-    return;
-  }
-  const link = screen.getByRole("link", { name: "Team" });
-  expect(link).toHaveAttribute("href", "/team");
-  link.addEventListener("click", (event) => event.preventDefault());
-  fireEvent.click(link);
-  expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
+
+  test("is remembered on the next page without another check", async () => {
+    mockMembership(reply({ isTeamMember: true }));
+    const { unmount } = await renderLoggedIn();
+    unmount();
+    await renderLoggedIn();
+    expect(teamChecks()).toHaveLength(1);
+    openMenu();
+    expect(teamLink()).toBeVisible();
+    await act(async () => {});
+  });
+
+  test("goes away when the recheck finds the role was removed", async () => {
+    sessionStorage.setItem("kc_team_member", "true");
+    mockMembership(reply({ isTeamMember: false }));
+    await renderLoggedIn();
+    openMenu();
+    expect(teamLink()).toBeVisible();
+    await act(async () => {});
+    expect(teamLink()).toBeNull();
+    expect(sessionStorage.getItem("kc_team_member")).toBeNull();
+  });
+
+  test("stays for a known member when the recheck fails", async () => {
+    sessionStorage.setItem("kc_team_member", "true");
+    mockMembership(reply({}, false));
+    await renderLoggedIn();
+    openMenu();
+    await act(async () => {});
+    expect(teamLink()).toBeVisible();
+  });
+
+  test.each([
+    ["a non-member", reply({ isTeamMember: false })],
+    ["a failed check", reply({}, false)],
+  ])("is hidden for %s", async (_who, membership) => {
+    mockMembership(membership);
+    await renderLoggedIn();
+    openMenu();
+    await act(async () => {});
+    expect(teamChecks()).toHaveLength(2);
+    expect(teamLink()).toBeNull();
+  });
+
+  test("is forgotten when the session can't be renewed", async () => {
+    sessionStorage.setItem("kc_token", expiredToken());
+    sessionStorage.setItem("kc_team_member", "true");
+    await renderLoggedIn();
+    expect(screen.getByRole("button", { name: "Login" })).toBeVisible();
+    expect(sessionStorage.getItem("kc_team_member")).toBeNull();
+  });
 });

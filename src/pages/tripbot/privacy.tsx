@@ -227,14 +227,15 @@ export default function PrivacyPage() {
         and quotes you saved, bounty claims, moderators&apos; watch requests
         about you or made by you, ticket lifecycle records and appeals, their
         bot-managed Discord threads, the moderators&apos; discussion thread
-        about you, saved Best Of copies, and moderation actions about you. It
-        also removes your IRC Bridge role and deletes messages that contain your
-        literal Discord ID, in their text or embeds, from TripBot&apos;s bot
-        log, bot-error, moderation log, and quote log channels. This matching
-        does not find every reference to you, such as a display name, username,
-        or information inside an attachment, and it does not search the staff
-        audit log channel that records role changes, voice channel activity, and
-        bans and unbans.
+        about you, saved Best Of copies, your own team mediation statements,
+        evidence, answers and private mediation channels, and moderation actions
+        about you. It also removes your IRC Bridge role and deletes messages
+        that contain your literal Discord ID, in their text or embeds, from
+        TripBot&apos;s bot log, bot-error, moderation log, and quote log
+        channels. This matching does not find every reference to you, such as a
+        display name, username, or information inside an attachment, and it does
+        not search the staff audit log channel that records role changes, voice
+        channel activity, and bans and unbans.
       </p>
       <p>
         Privacy command replies are visible only to you by default. Setting
@@ -334,6 +335,41 @@ export default function PrivacyPage() {
         <code>/privacy delete</code> or their profile is purged for inactivity.{" "}
         <code>/privacy get</code> shows team members how many sessions are
         recorded for them.
+      </p>
+
+      <h3 id="Team_mediation">Team mediation</h3>
+      <p>
+        TripSit team members can ask for help with an interpersonal issue on the
+        team through <code>/team mediation</code>. Mediation is run by people:
+        TripBot does not analyze, score, classify, or moderate anything written
+        in mediation, sends none of it to outside services or AI, and sends no
+        direct messages about it.
+      </p>
+      <p>
+        For each case, TripBot stores the request, every submitted version of
+        each participant&apos;s statement, the evidence they add (written
+        statements, message links, and descriptions of uploaded files), the
+        mediator&apos;s summaries, case overview, records, and resolution
+        proposals, each participant&apos;s answers to them, private mediator
+        notes, and a log of case actions, together with the Discord IDs of the
+        people involved. A participant&apos;s statement and evidence are visible
+        only to them and the case&apos;s mediators, in private Discord channels;
+        the shared mediation channel is visible to every participant and the
+        mediators. Uploaded files are posted into the participant&apos;s private
+        channel and kept there as Discord messages. Message links are stored but
+        never opened by TripBot. Discord server administrators can technically
+        see every channel. Someone named in a request is not told about it, and
+        it is not listed in their <code>/privacy get</code>, until a mediator
+        invites them.
+      </p>
+      <p>
+        One year after a case closes, TripBot deletes its content and its
+        Discord channels. The case number, dates, outcome, and the log of
+        actions, without their content, are kept. <code>/privacy delete</code>{" "}
+        removes your own statements, evidence, answers, acknowledgments, notes
+        you wrote as a mediator, and your private mediation channels, and
+        removes your Discord ID from the rest of the case, so the other
+        participants&apos; case history stays intact.
       </p>
 
       <h3 id="Access">Who can see information</h3>

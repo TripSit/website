@@ -1,3 +1,4 @@
+import { envOrDefault } from "./envOrDefault";
 import { siteOrigin } from "./siteOrigin";
 
 // The off switch for /combo/feedback. TripSit's team flips it in Discord with TripBot's
@@ -24,7 +25,7 @@ export async function feedbackEnabled(
     const response = await fetchImpl(
       new URL(
         "/api/v2/combo-feedback",
-        process.env.TRIPBOT_API_URL || siteOrigin,
+        envOrDefault(process.env.TRIPBOT_API_URL, siteOrigin),
       ),
       { signal: AbortSignal.timeout(3000) },
     );

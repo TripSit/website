@@ -11,7 +11,20 @@ beforeEach(() => {
   resetSwitch();
   jest.spyOn(console, "error").mockImplementation(() => undefined);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  delete process.env.TRIPBOT_API_URL;
+  jest.restoreAllMocks();
+});
+
+test.each([
+  ["", "https://tripsit.me/api/v2/combo-feedback"], // how compose passes an unset variable
+  ["https://bot.example", "https://bot.example/api/v2/combo-feedback"],
+])("with TRIPBOT_API_URL=%j asks %s", async (url, address) => {
+  process.env.TRIPBOT_API_URL = url;
+  const on = answer({ enabled: true });
+  await feedbackEnabled(NOW, on);
+  expect(on).toHaveBeenCalledWith(new URL(address), expect.anything());
+});
 
 test("asks TripBot, at most every 15 seconds", async () => {
   const off = answer({ enabled: false });

@@ -16,6 +16,8 @@ let pendingRefresh: Promise<string | null> | null = null;
 function clearSession() {
   sessionStorage.removeItem("kc_token");
   sessionStorage.removeItem("kc_refresh_token");
+  // The profile button's remembered team role: the next login may be someone else
+  sessionStorage.removeItem("kc_team_member");
 }
 
 async function refresh(refreshToken: string): Promise<string | null> {
@@ -66,7 +68,7 @@ export async function getValidAccessToken(): Promise<string | null> {
   if (expiresAt - Date.now() < REFRESH_MARGIN_MS) {
     const refreshToken = sessionStorage.getItem("kc_refresh_token");
     if (!refreshToken) {
-      sessionStorage.removeItem("kc_token");
+      clearSession();
       return null;
     }
     pendingRefresh = refresh(refreshToken).finally(() => {

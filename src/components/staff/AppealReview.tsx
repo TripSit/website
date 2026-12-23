@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { solidButton } from "../buttonClasses";
+import { Pager, QueueError, staffRequest } from "./shared";
 import styles from "./staff.module.css";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -40,18 +41,6 @@ const decidedNotices: Record<Decision, string> = {
 };
 const button = styles.button;
 const primary = `${solidButton} ${styles.primary}`;
-
-async function request(path: string, init?: RequestInit) {
-  const response = await fetch(`/api/staff/${path}`, {
-    ...init,
-    cache: "no-store",
-  });
-  // Error responses such as 405 have no body, so a missing one falls back to a message.
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok)
-    throw new Error(body.error ?? "Unable to load staff review.");
-  return body;
-}
 
 function Answers({ appeal }: Readonly<{ appeal: ReviewAppeal }>) {
   const questions = [
@@ -236,19 +225,6 @@ function AppealCard({
   );
 }
 
-function QueueError({ message }: Readonly<{ message: string }>) {
-  return (
-    <div role="alert">
-      <p>{message}</p>
-      <form method="get" action="/api/staff/auth/login">
-        <button type="submit" className={button}>
-          Sign in again
-        </button>
-      </form>
-    </div>
-  );
-}
-
 export default function AppealReview() {
   const [status, setStatus] = useState<Status>("RECEIVED");
   const [page, setPage] = useState(0);
@@ -261,7 +237,7 @@ export default function AppealReview() {
   const queue = useQuery<{ appeals: ReviewAppeal[]; hasMore: boolean }>({
     queryKey: ["staff-appeals", status, page],
     queryFn: ({ signal }) =>
-      request(`appeals?status=${status}&page=${page}`, { signal }),
+      staffRequest(`appeals?status=${status}&page=${page}`, { signal }),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -279,7 +255,7 @@ export default function AppealReview() {
     setBusy(true);
     setNotice(null);
     try {
-      await request(`appeals/${id}`, {
+      await staffRequest(`appeals/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ decision, responseMessage }),
@@ -350,25 +326,12 @@ export default function AppealReview() {
               />
             ))}
           </div>
-          <div className="mt-12 flex items-center gap-4">
-            <button
-              type="button"
-              className={button}
-              disabled={waiting || page === 0}
-              onClick={() => setPage(page - 1)}
-            >
-              Previous
-            </button>
-            <span>Page {page + 1}</span>
-            <button
-              type="button"
-              className={button}
-              disabled={waiting || !queue.data.hasMore}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </button>
-          </div>
+          <Pager
+            page={page}
+            hasMore={queue.data.hasMore}
+            waiting={waiting}
+            onPage={setPage}
+          />
         </>
       )}
     </section>

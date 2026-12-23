@@ -1,11 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import {
   assertStaffOrigin,
+  moderationActions,
   StaffError,
   staffFailure,
   staffToken,
   tripbotRequest,
 } from "@/server/staff";
+import { actionLabels } from "@/utils/moderationActions";
 
 const statuses = new Set(["RECEIVED", "ACCEPTED", "DENIED"]);
 const decisions = new Set(["ACCEPTED", "DENIED"]);
@@ -22,6 +24,17 @@ function queueQuery(query: NextApiRequest["query"]) {
     throw new StaffError(400, "Invalid queue filter.");
   }
   return `?${new URLSearchParams({ status, page })}`;
+}
+
+function moderationQuery(query: NextApiRequest["query"]) {
+  const { type, page = "0" } = query;
+  const validType =
+    type === undefined ||
+    (typeof type === "string" && Object.hasOwn(actionLabels, type));
+  if (!validType || typeof page !== "string" || !/^\d{1,5}$/.test(page)) {
+    throw new StaffError(400, "Invalid moderation log filter.");
+  }
+  return new URLSearchParams({ ...(type && { type: String(type) }), page });
 }
 
 // The reviewer comes from the session token in TripBot, so only these two fields are sent.
@@ -57,6 +70,8 @@ function route(req: NextApiRequest, token: string, path: string[]) {
     if (resource === "session") return tripbotRequest(token, "/session");
     if (resource === "appeals")
       return tripbotRequest(token, queueQuery(req.query));
+    if (resource === "moderation")
+      return moderationActions(token, moderationQuery(req.query));
   }
   if (path.length === 2 && resource === "appeals" && req.method === "POST") {
     return decide(req, token, id);

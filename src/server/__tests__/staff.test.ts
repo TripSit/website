@@ -386,6 +386,45 @@ describe("staff API routes", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [{}, "page=0"],
+    [{ type: "FULL_BAN", page: "2" }, "type=FULL_BAN&page=2"],
+  ])("proxies the moderation log filter %o", async (filter, query) => {
+    jest.mocked(fetch).mockResolvedValue(ok({ actions: [], hasMore: false }));
+    const res = response();
+    await handler(
+      req({
+        cookies: sessionCookie(),
+        query: { path: ["moderation"], ...filter },
+      }),
+      res,
+    );
+    expect(fetch).toHaveBeenCalledWith(
+      `https://bot.example/api/v2/moderation/actions?${query}`,
+      expect.objectContaining({ redirect: "error" }),
+    );
+    expect(res.json).toHaveBeenCalledWith({ actions: [], hasMore: false });
+  });
+
+  it.each([
+    { type: "OTHER" },
+    { type: "toString" },
+    { type: ["NOTE"] },
+    { page: "-1" },
+    { page: ["0"] },
+  ])("rejects the moderation log filter %o", async (filter) => {
+    const res = response();
+    await handler(
+      req({
+        cookies: sessionCookie(),
+        query: { path: ["moderation"], ...filter },
+      }),
+      res,
+    );
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("rejects a malformed appeal ID and a missing body", async () => {
     const badId = response();
     await handler(

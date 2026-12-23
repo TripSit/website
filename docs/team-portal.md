@@ -9,7 +9,8 @@ currently hold the
 
 Members who also hold the **Moderator** role get a moderator section: a
 "Moderators" list on `/team` and an "Appeal review" link to the ban appeal queue
-at `/team/appeals` (see [staff-appeal-review.md](staff-appeal-review.md)).
+at `/team/appeals` (see [staff-appeal-review.md](staff-appeal-review.md)), and a
+read-only moderation log at `/team/moderation`.
 
 ## How access works
 
@@ -39,9 +40,9 @@ The session lasts as long as the Keycloak access token (capped at one hour).
 When it runs out, the next page load goes back through Keycloak; with a live
 Keycloak SSO session this takes no clicks.
 
-The moderator section is hidden from other members, and `/team/appeals` answers
-them with 403 and no queue. Hiding it is only for the page: TripBot checks the
-Moderator role again on every appeals request.
+The moderator section is hidden from other members, and its pages answer them
+with 403 and no records. Hiding it is only for the page: TripBot checks the
+Moderator role again on every appeals and moderation log request.
 
 ## Editing the documents
 
@@ -66,6 +67,10 @@ TripBot's existing `KEYCLOAK_URL`, Keycloak admin credentials and
 
 `isModerator` needs the TripBot change that added it. Against an older TripBot it
 is missing, and the portal shows no moderator section.
+
+The moderation log needs TripBot's `GET /api/v2/moderation/actions?type=NOTE&page=0`,
+which returns `{ actions, hasMore }`, newest first, 25 per page. `type` is
+optional. Deploy TripBot first; until then the page says the API was not found.
 
 ## The pad
 

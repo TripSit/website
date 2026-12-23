@@ -7,6 +7,8 @@ import { StaffError, staffToken, teamSession } from "./staff";
 export type TeamAccess =
   "authorized" | "login" | "denied" | "unavailable" | "expired";
 
+type GateContext = Pick<GetServerSidePropsContext, "req" | "res" | "query">;
+
 // isModerator is set only for an authorized member.
 export type TeamGate = {
   access: TeamAccess;
@@ -29,10 +31,7 @@ export async function teamGate({
   req,
   res,
   query,
-}: Pick<
-  GetServerSidePropsContext,
-  "req" | "res" | "query"
->): Promise<TeamGate> {
+}: GateContext): Promise<TeamGate> {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   const signin = String(query.signin);
@@ -70,6 +69,16 @@ export function teamSignIn(page: string) {
   } as const;
 }
 
+// getServerSideProps for a page in the moderator section.
+export async function moderatorPageProps(context: GateContext, page: string) {
+  const gate = await teamGate(context);
+  if (gate.access === "login") return teamSignIn(page);
+  if (gate.access === "authorized" && !gate.isModerator) {
+    context.res.statusCode = 403;
+  }
+  return { props: gate };
+}
+
 export type TeamDocumentFile = "agreement.md" | "terms.md";
 
 // The team documents live in src/content/team and are read per request, only
@@ -87,7 +96,7 @@ export type TeamDocumentProps = TeamGate & { html: string };
 
 // getServerSideProps for a page that shows one team document.
 export async function teamDocumentProps(
-  context: Pick<GetServerSidePropsContext, "req" | "res" | "query">,
+  context: GateContext,
   file: TeamDocumentFile,
   page: string,
 ) {

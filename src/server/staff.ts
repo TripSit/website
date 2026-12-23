@@ -155,19 +155,28 @@ export function staffToken(req: CookieRequest): string {
   return session.accessToken;
 }
 
+const tooManyRequests = "Too many requests. Please wait a minute.";
+
 const appealMessages: Record<number, string> = {
   401: "Your staff session expired. Sign in again.",
   403: "You do not have permission to review appeals.",
   404: "Appeal or staff API not found.",
   409: "This appeal changed or was already reviewed. Refresh the queue.",
-  429: "Too many requests. Please wait a minute.",
+  429: tooManyRequests,
+};
+
+const moderationMessages: Record<number, string> = {
+  401: "Your staff session expired. Sign in again.",
+  403: "You do not have permission to read moderation records.",
+  404: "Moderation API not found.",
+  429: tooManyRequests,
 };
 
 const teamMessages: Record<number, string> = {
   401: "Your team session expired. Sign in again.",
   403: "The team portal needs the Team TripSit role on Discord.",
   404: "Team API not found.",
-  429: "Too many requests. Please wait a minute.",
+  429: tooManyRequests,
 };
 
 async function botRequest(
@@ -206,6 +215,15 @@ export function tripbotRequest(
   init: RequestInit = {},
 ) {
   return botRequest(token, `/appeals/staff${path}`, init, appealMessages);
+}
+
+export function moderationActions(token: string, query: URLSearchParams) {
+  return botRequest(
+    token,
+    `/moderation/actions?${query}`,
+    {},
+    moderationMessages,
+  );
 }
 
 // TripBot checks the member's current Discord roles on every call.

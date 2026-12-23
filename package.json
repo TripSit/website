@@ -40,7 +40,7 @@
     "@mui/material": "^9.5.0",
     "@mui/x-date-pickers": "^9.20.0",
     "@tailwindcss/postcss": "^4.3.5",
-    "@tanstack/react-query": "^5.108.8",
+    "@tanstack/react-query": "^5.108.9",
     "@widgetbot/react-embed": "^1.11.3",
     "apexcharts": "^8.10.1",
     "autoprefixer": "^10.7.1",

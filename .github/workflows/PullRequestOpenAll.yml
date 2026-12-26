@@ -87,8 +87,18 @@ jobs:
           file: ./Dockerfile
           target: production
           push: false
+          load: true
+          tags: website:ci
+          # Read-only: GitHub lets no other branch read a cache saved by a PR or the merge queue,
+          # and saving one (~150 MB, ~20 s) helped push the repository past its 10 GB limit, which
+          # evicts the caches that are used. PushToUat.yml saves the one every branch can read.
           cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Check the image starts and serves the home page
+        run: |
+          docker run --detach --name website --publish 3000:3000 website:ci
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 10 --retry-delay 1 --retry-all-errors http://localhost:3000/ \
+            || { docker logs website; exit 1; }
   test:
     name: Test
     runs-on: ubuntu-latest

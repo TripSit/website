@@ -6,8 +6,28 @@ node_modules/
 .vscode/
 .devcontainer/
 .worktrees/
-.env
-.env.*
-!.env.example
 *.md
 tsconfig.copy.json
+
+# Credentials must never enter build layers or exported build caches.
+**/.env
+**/.env.*
+!.env.example
+**/*.pem
+**/*.key
+
+# Not used by `next build`. Leaving them out means a change to only these files reuses the
+# finished build. The development container still sees the tests: compose mounts src/ into it.
+**/__tests__/
+docs/
+.claude/
+docker-compose*.yml
+Dockerfile
+.dockerignore
+sonar-project.properties
+
+# Local output.
+.swc/
+build/
+coverage/
+*.tsbuildinfo

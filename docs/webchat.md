@@ -42,8 +42,11 @@ performed. No CI/CD workflow or deployment file was changed by this feature.
   thread nobody can reach. This needs the matching TripBot change: an older
   TripBot answers a visit without a cookie with 401, which the page shows as an
   expired session (“Start a new conversation” still works).
-- Refresh checks the HttpOnly session cookie. A returning visitor must choose **Resume conversation** before the page shows the thread. Names do not recover
-  or authorize sessions. Clearing cookies loses access.
+- Refresh checks the HttpOnly session cookie. A returning visitor must choose
+  **Resume conversation** before the page shows the thread, and so must a
+  visitor whose other tab opened it. A request sent from this page shows its own
+  conversation at once: the page checks that nothing is open just before sending.
+  Names do not recover or authorize sessions. Clearing cookies loses access.
 - The page polls every five seconds with backoff, displaying the latest 100
   messages as escaped plain text. Images and GIFs that volunteers post show in
   the conversation (a GIF loops silently, or waits for play with reduced
@@ -207,11 +210,15 @@ A banner on the page says the same. A pass lasts an hour and ends when TripBot
 restarts; after that, sending a request shows "This test page has expired.
 Reload it to send a test request." Reloading gets a new pass.
 
+The test page never offers the public chat, because a "test" there would reach
+the real Discord channel without being marked. When TripBot's webchat is off or
+not responding, the page says so and offers **Try again**.
+
 The test needs TripBot with this change and its `test_by` migration, plus
-TripBot's `WEBCHAT_ENABLED=true` and `WEBCHAT_ORIGIN` set to this site. Pauses
-and bans apply to tests like any other request. The test page uses the same
-browser session cookie as `/webchat`, so a member with a real conversation open
-in this browser sees that conversation instead.
+TripBot's `WEBCHAT_ENABLED=true`, `WEBCHAT_ORIGIN` set to this site and
+`WEBCHAT_ABUSE_SECRET`. Pauses and bans apply to tests like any other request.
+The test page uses the same browser session cookie as `/webchat`, so a member
+with a real conversation open in this browser sees that conversation instead.
 
 ## Checks
 

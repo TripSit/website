@@ -175,11 +175,11 @@ async function openRequest(
   newSession: boolean,
   onSubmit: () => void,
 ): Promise<ChatState> {
-  if (newSession) {
-    const session = await api<ChatState>("/session", "POST", {});
-    // Paused, unavailable, or already past the form: there's nothing to send.
-    if (session.status !== "NEW") return session;
-  }
+  const session = newSession
+    ? await api<ChatState>("/session", "POST", {})
+    : await loadChatState();
+  // Paused, unavailable, or already past the form (perhaps in another tab): there's nothing to send.
+  if (session.status !== "NEW") return session;
   onSubmit();
   return api<ChatState>("/request", "POST", body);
 }
@@ -407,6 +407,36 @@ function ChatHeader({
   );
 }
 
+// The team's test page never offers public chat: a "test" there would reach the real channel, unmarked.
+function GuestOnly({
+  testPass,
+  instead = null,
+  children,
+}: Readonly<{ testPass?: string; instead?: ReactNode; children: ReactNode }>) {
+  return testPass ? instead : children;
+}
+
+function TestUnavailable({ retry }: Readonly<{ retry: () => void }>) {
+  return (
+    <section className={styles.shell} aria-label="TripSit support chat">
+      <ChatHeader
+        title="The new chat isn’t available."
+        intro="There’s nothing to test right now."
+      />
+      <div className={styles.notice}>
+        <p>
+          <output>
+            TripBot’s webchat is switched off or isn’t responding.
+          </output>
+        </p>
+        <button type="button" onClick={retry}>
+          Try again
+        </button>
+      </div>
+    </section>
+  );
+}
+
 // Explain why public chat is offered before loading third-party content.
 function BackupView({
   reason,
@@ -473,6 +503,9 @@ export default function Webchat({
   const saveOnConfirmation = useRef(false);
   const countOnConfirmation = useRef<number | null>(null);
   const [revealed, setRevealed] = useState(false);
+  // This tab's request is on its way, sent when nothing was open: the conversation that follows is its own,
+  // so it shows without Resume. One opened anywhere else stays hidden.
+  const ownRequest = useRef(false);
   const [discreet, setDiscreet] = useState(false);
   const [cleared, setCleared] = useState(false);
   const privateContent = hasPrivateContent(chat);
@@ -513,7 +546,7 @@ export default function Webchat({
     setChat(state);
     if (["NEW", "EXPIRED", "DELETED"].includes(state.status)) {
       setRevealed(false);
-    }
+    } else if (ownRequest.current) setRevealed(true);
     setRequestCount(contextEnabled.current ? readRequestCount() : 0);
     setConnected(true);
     if (firstIntake.current && state.status === "NEW") {
@@ -719,6 +752,7 @@ export default function Webchat({
         () => {
           // A privacy reset may have happened while the session was opening.
           if (revision !== privacyRevision.current) return;
+          ownRequest.current = true;
           saveOnConfirmation.current = saveName;
           countOnConfirmation.current = shareContext ? requestNumber : null;
         },
@@ -728,6 +762,7 @@ export default function Webchat({
     } catch (failure) {
       await recoverRequest(failure);
     } finally {
+      ownRequest.current = false;
       setBusy(false);
     }
   }
@@ -902,6 +937,7 @@ export default function Webchat({
   }
   function leavePrivateView() {
     privacyRevision.current += 1;
+    ownRequest.current = false;
     setRevealed(false);
     setConfirmDelete(false);
     setSessionData(null);
@@ -952,27 +988,34 @@ export default function Webchat({
   if (pending) sendLabel = "Check delivery";
   if (busy) sendLabel = "Sending…";
   const backupButton = (
-    <button
-      type="button"
-      className={styles.secondary}
-      onClick={() => showBackup(backupReason.chosen)}
-    >
-      Use the backup chat
-    </button>
+    <GuestOnly testPass={testPass}>
+      <button
+        type="button"
+        className={styles.secondary}
+        onClick={() => showBackup(backupReason.chosen)}
+      >
+        Use the backup chat
+      </button>
+    </GuestOnly>
   );
   if (backup)
     return (
-      <BackupView
-        reason={backup}
-        retry={retryPrivate}
-        forget={forgetDetails}
-        onJoin={() => {
-          leavePrivateView();
-          setRetryIntake(null);
-          setDraft("");
-          setPending(null);
-        }}
-      />
+      <GuestOnly
+        testPass={testPass}
+        instead={<TestUnavailable retry={retryPrivate} />}
+      >
+        <BackupView
+          reason={backup}
+          retry={retryPrivate}
+          forget={forgetDetails}
+          onJoin={() => {
+            leavePrivateView();
+            setRetryIntake(null);
+            setDraft("");
+            setPending(null);
+          }}
+        />
+      </GuestOnly>
     );
   const controls = (
     <fieldset className={styles.privacyControls} aria-label="Privacy controls">
@@ -1066,8 +1109,10 @@ export default function Webchat({
         <div className={styles.notice}>
           <p>
             <output>
-              We’re having trouble reaching our chat service. We’ll keep trying,
-              or you can talk to a volunteer in our backup chat now.
+              We’re having trouble reaching our chat service. We’ll keep trying
+              <GuestOnly testPass={testPass} instead=".">
+                , or you can talk to a volunteer in our backup chat now.
+              </GuestOnly>
             </output>
           </p>
           {backupButton}
@@ -1269,8 +1314,10 @@ export default function Webchat({
             {chat.status === "FAILED" && (
               <div className={styles.callout}>
                 <p>
-                  We couldn’t finish opening your chat. You can try again, or
-                  talk to a volunteer in our backup chat.
+                  We couldn’t finish opening your chat. You can try again
+                  <GuestOnly testPass={testPass} instead=".">
+                    , or talk to a volunteer in our backup chat.
+                  </GuestOnly>
                 </p>
                 <div className={styles.actions}>
                   <button

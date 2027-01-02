@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { GetServerSidePropsContext } from "next";
 import TeamWebchatPage, { getServerSideProps } from "@/pages/team/webchat";
 import { writeStaffCookie } from "@/server/staff";
@@ -142,6 +148,73 @@ describe("the webchat test page", () => {
       triage: "",
       intro: "Testing",
       testPass: "pass",
+    });
+  });
+
+  describe("never offers the public chat, where a test would reach real people", () => {
+    const off = {
+      ok: false,
+      status: 503,
+      json: async () => ({ error: "Guest chat is not available yet." }),
+    } as Response;
+    const chat = (status: string) =>
+      ok({ status, displayName: "Ally", messages: [] });
+    const open = () =>
+      render(
+        <TeamWebchatPage access="authorized" name="Moonbear" testPass="pass" />,
+      );
+    const resume = async () =>
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Resume conversation" }),
+      );
+    const publicChat = () =>
+      screen.queryByText(/public chat|backup chat|WidgetBot/i);
+
+    it.each([
+      ["is off", off],
+      ["can’t open conversations", chat("UNAVAILABLE")],
+    ])("when TripBot’s webchat %s, until it is back", async (_when, answer) => {
+      jest.mocked(fetch).mockResolvedValue(answer);
+      open();
+      expect(
+        await screen.findByRole("heading", {
+          name: "The new chat isn’t available.",
+        }),
+      ).toBeVisible();
+      expect(publicChat()).toBeNull();
+      jest.mocked(fetch).mockResolvedValue(chat("NEW"));
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(
+        await screen.findByLabelText("What should we call you?"),
+      ).toBeVisible();
+    });
+
+    it("when a request fails to open", async () => {
+      jest.mocked(fetch).mockResolvedValue(chat("FAILED"));
+      open();
+      await resume();
+      expect(
+        await screen.findByRole("button", { name: "Try again" }),
+      ).toBeVisible();
+      expect(publicChat()).toBeNull();
+    });
+
+    it("when an open conversation loses TripBot", async () => {
+      jest.useFakeTimers();
+      try {
+        jest.mocked(fetch).mockResolvedValue(chat("OPEN"));
+        open();
+        await resume();
+        await act(async () => {});
+        jest.mocked(fetch).mockResolvedValue(off);
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(35000);
+        });
+        expect(screen.getByText(/We’ll keep trying\.$/)).toBeVisible();
+        expect(publicChat()).toBeNull();
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 

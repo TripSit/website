@@ -65,7 +65,6 @@ test("creates no session when the page opens, only when the visitor asks for sup
     .mockResolvedValueOnce(response(state()))
     .mockResolvedValue(response(state("OPEN")));
   await submitIntake();
-  await resumeConversation();
   await screen.findByRole("log");
   const writes = fetchMock.mock.calls.filter(
     (call) => call[1].method === "POST",
@@ -92,7 +91,6 @@ test("submits the existing intake fields and switches to one conversation", asyn
     .mockResolvedValueOnce(response(state()))
     .mockResolvedValueOnce(response(state("OPEN")));
   fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
-  await resumeConversation();
   expect(
     await screen.findByRole("log", { name: "Conversation" }),
   ).toBeVisible();
@@ -414,7 +412,6 @@ test("picks a request whose answer was lost back up from its session", async () 
     .mockRejectedValueOnce(new TypeError("Failed to fetch"))
     .mockResolvedValue(response(state("PREPARING")));
   await submitIntake();
-  await resumeConversation();
   expect(await screen.findByText("Opening your conversation…")).toBeVisible();
   expect(screen.queryByTitle("Discord chat embed")).toBeNull();
 });
@@ -426,9 +423,11 @@ test("doesn't create a second session after starting over", async () => {
   fireEvent.click(
     await screen.findByRole("button", { name: "I need help again" }),
   );
-  fetchMock.mockResolvedValue(response(state("OPEN")));
+  await screen.findByLabelText("What should we call you?");
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValue(response(state("OPEN")));
   await submitIntake();
-  await resumeConversation();
   await screen.findByRole("log");
   const writes = fetchMock.mock.calls
     .filter((call) => call[1].method === "POST")
@@ -470,7 +469,6 @@ test("lets the visitor try a failed opening again without rewriting it, or use t
     .mockResolvedValueOnce(response(state()))
     .mockResolvedValue(response(state("FAILED")));
   await submitIntake();
-  await resumeConversation();
   const retry = await screen.findByRole("button", { name: "Try again" });
   fetchMock.mockResolvedValue(response(state()));
   fireEvent.click(retry);
@@ -486,9 +484,10 @@ test("lets the visitor try a failed opening again without rewriting it, or use t
     ),
   ).toBe(true);
 
-  fetchMock.mockResolvedValue(response(state("FAILED")));
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValue(response(state("FAILED")));
   fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
-  await resumeConversation();
   fireEvent.click(
     await screen.findByRole("button", { name: "Use the backup chat" }),
   );
@@ -688,7 +687,6 @@ test("lets the visitor start again after deleting, without creating a session un
     .mockResolvedValueOnce(response(state()))
     .mockResolvedValue(response(state("OPEN")));
   await submitIntake();
-  await resumeConversation();
   await screen.findByRole("log");
   expect(
     fetchMock.mock.calls
@@ -778,7 +776,6 @@ test("counts confirmed requests locally and shares context only when selected", 
       .mockResolvedValueOnce(response(state()))
       .mockResolvedValueOnce(response(state("OPEN")));
     fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
-    await resumeConversation();
     await screen.findByRole("log");
     expect(
       JSON.parse(
@@ -826,7 +823,6 @@ test("counts a confirmed request once after a lost submit response", async () =>
     .mockRejectedValueOnce(new Error("Response lost"))
     .mockResolvedValue(response(state("OPEN")));
   fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
-  await resumeConversation();
   await screen.findByRole("log");
   expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("1");
 });
@@ -861,6 +857,66 @@ test("requires resume when another tab opens a conversation during intake", asyn
   expect(await screen.findByText("Private reply")).toBeVisible();
 });
 
+const elsewhere = () =>
+  response(
+    state("OPEN", [{ id: "private", text: "Private reply", guest: false }]),
+  );
+async function staysHidden() {
+  await screen.findByRole("button", { name: "Resume conversation" });
+  expect(screen.queryByText("Private reply")).not.toBeInTheDocument();
+}
+test("requires resume when another tab opens a conversation while starting over", async () => {
+  fetchMock.mockResolvedValue(response(state("CLOSED")));
+  render(<WebchatPage />);
+  await resumeConversation();
+  fetchMock.mockResolvedValue(response(state()));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "I need help again" }),
+  );
+  await screen.findByLabelText("What should we call you?");
+  fetchMock.mockResolvedValue(elsewhere());
+  await submitIntake();
+  await staysHidden();
+  expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/request"))).toBe(
+    false,
+  );
+});
+test("requires resume for another tab's conversation after a refused request", async () => {
+  render(<WebchatPage />);
+  await screen.findByLabelText("What should we call you?");
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockResolvedValueOnce(response({ error: "Enter a name." }, 400))
+    .mockResolvedValueOnce(response(state()));
+  await submitIntake();
+  await screen.findByRole("alert");
+  fetchMock.mockResolvedValue(elsewhere());
+  fireEvent(document, new Event("visibilitychange"));
+  await staysHidden();
+});
+test("keeps a new conversation hidden when the visitor hides it as it opens", async () => {
+  let finish!: (value: object) => void;
+  const waiting = new Promise<object>((resolve) => {
+    finish = resolve;
+  });
+  render(<WebchatPage />);
+  await screen.findByLabelText("What should we call you?");
+  fetchMock
+    .mockResolvedValueOnce(response(state()))
+    .mockReturnValueOnce(waiting)
+    .mockResolvedValue(response(state("PREPARING")));
+  await submitIntake();
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  // A check made while the request is still opening shows its progress.
+  fireEvent(document, new Event("visibilitychange"));
+  await screen.findByText("Opening your conversation…");
+  fireEvent.click(screen.getByRole("button", { name: "Hide conversation" }));
+  await act(async () => {
+    finish(elsewhere());
+  });
+  await staysHidden();
+});
+
 test("counts a request once when it finishes opening asynchronously", async () => {
   render(<WebchatPage />);
   await screen.findByLabelText("What should we call you?");
@@ -874,7 +930,7 @@ test("counts a request once when it finishes opening asynchronously", async () =
     .mockResolvedValueOnce(response(state("PREPARING")))
     .mockResolvedValue(response(state("OPEN")));
   await submitIntake();
-  await screen.findByRole("button", { name: "Resume conversation" });
+  await screen.findByText("Opening your conversation…");
   expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
   fireEvent(document, new Event("visibilitychange"));
   await waitFor(() =>
@@ -883,7 +939,7 @@ test("counts a request once when it finishes opening asynchronously", async () =
   fireEvent(document, new Event("visibilitychange"));
   await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(3));
   expect(localStorage.getItem("tripsit.webchat.requestCount")).toBe("1");
-  expect(screen.queryByRole("log")).not.toBeInTheDocument();
+  expect(await screen.findByRole("log")).toBeVisible();
 });
 
 test.each(["PAUSED", "BLOCKED"])(
@@ -1228,7 +1284,6 @@ test("does not read, save, or share optional context before opt-in", async () =>
       .mockResolvedValueOnce(response(state()))
       .mockResolvedValue(response(state("OPEN")));
     fireEvent.click(screen.getByRole("button", { name: "Ask for support" }));
-    await resumeConversation();
     await screen.findByLabelText("Your message");
     expect(reads).not.toHaveBeenCalledWith(key);
     expect(writes.mock.calls.some(([storedKey]) => storedKey === key)).toBe(
@@ -1783,7 +1838,6 @@ test("saves the confirmed nickname for 30 days only by choice", async () => {
       response({ ...state("OPEN"), displayName: "Confirmed" }),
     );
   await submitIntake();
-  await resumeConversation();
   await screen.findByRole("log");
   expect(localStorage.getItem("tripsit.webchat.displayName")).toBe("Confirmed");
   const expires = Number(
@@ -1840,7 +1894,6 @@ test("clearing details during a pending request cancels both storage choices", a
   await act(async () => {
     finish(response(state("OPEN")));
   });
-  await resumeConversation();
   expect(await screen.findByRole("log")).toBeVisible();
   expect(localStorage.getItem("tripsit.webchat.displayName")).toBeNull();
   expect(localStorage.getItem("tripsit.webchat.requestCount")).toBeNull();
